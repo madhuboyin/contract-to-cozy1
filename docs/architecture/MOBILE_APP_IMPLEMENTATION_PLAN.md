@@ -937,3 +937,9 @@ Not yet seen on a phone.
 - `src/home/setup.ts` decides when a new home is offered setup (14 days, under 90%, not put off). "Later" is kept on the phone and cleared at sign-out.
 - Deploy the server first. An older app shows the new forms, but tucks most details under "Additional details".
 - Not checked on a phone.
+
+### Inspection privacy and entering a considered home (2027-01-01, FRD 1.704)
+
+- The app no longer checks the role before reading a finding: the server holds the inspector's text back and says so (`private`). The app shows the text only when `private` is `false`, so with an older server even the owner sees the summary only. Deploy the server first.
+- Costs are worked out on the phone while typing. Change `candidateComparison.ts` and `buyerHomes.ts` together; `homeCostCases.json` fails otherwise.
+- Files on the buyer's forms use the app's existing document field (`DOCUMENT_MULTI_SELECT`, upload to Home Records), so they needed no app change. They appear once the server is deployed.

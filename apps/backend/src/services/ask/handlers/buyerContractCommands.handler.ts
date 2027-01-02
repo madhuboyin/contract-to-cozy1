@@ -10,6 +10,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerContractService } from '../../buyerContract.service';
 import {
   CONTINGENCY_STATUS_LABELS, CONTRACT_CAPTURE_KEYS, CONTRACT_CONTINGENCY_TYPES, CONTRACT_ENTITY_TYPE, CONTRACT_FIELD_LABELS, CONTRACT_MESSAGES, confirmableFields, contractKindFromMessage,
@@ -33,7 +34,7 @@ interface Revision {
   id: string; status: string; revisionNumber: number; updatedAt: string; propertyAddress: string | null; buyerNames: string[]; sellerNames: string[];
   acceptedAt: string | null; targetClosingDate: string | null; possessionAt: string | null; possessionTerms: string | null;
   earnestMoneyAmountCents: number | null; earnestMoneyRecipient: string | null; earnestMoneyMethod: string | null; sellerCreditsCents: number | null;
-  includedItems: string[]; excludedItems: string[]; agreedRepairs: string[]; specialConditions: string | null; contingencies: Contingency[];
+  includedItems: string[]; excludedItems: string[]; agreedRepairs: string[]; specialConditions: string | null; sourceDocumentId?: string | null; contingencies: Contingency[];
 }
 interface Snapshot { revisions: Revision[]; propertyAddress: string }
 async function load(userId: string, propertyId: string): Promise<Snapshot> {
@@ -45,7 +46,7 @@ const draftOf = (s: Snapshot) => s.revisions.find((r) => r.status === 'DRAFT') ?
 const confirmedOf = (s: Snapshot) => s.revisions.find((r) => r.status === 'CONFIRMED') ?? null;
 const version = (s: Snapshot) => sha(`buyer-contract:${s.revisions.map((r) => `${r.id}:${r.status}:${r.updatedAt}:${r.contingencies.map((c) => `${c.contingencyKey}:${c.status}:${c.dueAt ?? ''}`).join(',')}`).join('|')}`);
 
-function formCapture(kind: ContractFormKind, contextVersion: string, draft: Revision | null, contingency: Contingency | null, entered?: Record<string, unknown>): AskCaptureRequest {
+function formCapture(kind: ContractFormKind, contextVersion: string, draft: Revision | null, contingency: Contingency | null, files: BuyerFileOptions, entered?: Record<string, unknown>): AskCaptureRequest {
   const day = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } });
   const money = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 1_000_000_000 } });
   const specs = {
@@ -57,6 +58,7 @@ function formCapture(kind: ContractFormKind, contextVersion: string, draft: Revi
         key, label, required: false, helpText: `One per line. ${(draft as unknown as Record<string, string[]> | null)?.[key]?.length ? `Now: ${(draft as unknown as Record<string, string[]>)[key].join('; ').slice(0, 160)}. Typing here replaces the whole list; type "none" to empty it.` : 'Leave blank to keep the list as it is.'}`,
         inputSchema: { type: 'LONG_TEXT' as const, maxLength: 4000 },
       })),
+      buyerFileField('CONTRACT', 'The contract itself', files, Boolean(draft?.sourceDocumentId)),
     ] },
     CONTINGENCY_UPDATE: { title: `Update ${contingency?.label ?? 'this contingency'}`, question: 'Where does it stand?', seed: { status: contingency?.status ?? 'ACTIVE' }, fields: [
       { key: 'status', label: 'Status', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(CONTINGENCY_STATUS_LABELS).map(([value, label]) => ({ label, value })) } },
@@ -123,12 +125,13 @@ export async function contractCommandResult(
   if (kind === 'CONFIRM' && !draft.propertyAddress) {
     return unavailable('BUYER_CONTRACT_INCOMPLETE', 'The draft needs the property address', 'Complete the property address before confirming. Nothing has changed.');
   }
+  const files = kind === 'DRAFT_EDIT' ? await buyerFileOptions(propertyId) : [];
   if (!supplied) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_CONTRACT_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { contractLaunch: { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'buyer-contract-input', title: `Contract revision ${draft.revisionNumber} (draft)`, body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(formKind, contextVersion, draft, contingency)], suggestions: [],
+      captureRequests: [formCapture(formKind, contextVersion, draft, contingency, files)], suggestions: [],
     };
   }
   const parsed = parseContractAnswer(formKind, supplied);
@@ -138,6 +141,7 @@ export async function contractCommandResult(
   let spec: ReturnType<typeof confirmation>;
   const id = `${kind.toLowerCase()}-${sha(JSON.stringify(supplied)).slice(0, 12)}`;
   if (formKind === 'DRAFT_EDIT') {
+    const file = await buyerFileTitle(propertyId, d.file);
     const fields = [
       ...(d.acceptedDate ? [{ label: 'Acceptance date', value: `${shown(draft.acceptedAt)} → ${shown(String(d.acceptedDate))}` }] : []),
       ...(d.targetClosingDate ? [{ label: 'Target closing date', value: `${shown(draft.targetClosingDate)} → ${shown(String(d.targetClosingDate))}` }] : []),
@@ -149,6 +153,7 @@ export async function contractCommandResult(
       ...LIST_FIELDS.filter(([key]) => d[key] !== undefined).map(([key, label]) => ({
         label, value: `${((draft as unknown as Record<string, string[]>)[key] ?? []).length} → ${(d[key] as string[]).length ? (d[key] as string[]).join('; ').slice(0, 200) : 'none'}`,
       })),
+      ...(file ? [{ label: 'The contract itself', value: file }] : []),
     ];
     spec = confirmation(id, 'Save these changes to the draft?', 'This changes the draft only. Your plan and deadlines do not change until you confirm the draft against your signed contract.', 'Save to the draft', fields);
   } else if (formKind === 'CONTINGENCY_ADD') {
@@ -181,7 +186,7 @@ export async function contractCommandResult(
     status: 'NEEDS_CONFIRMATION', reasonCode: `BUYER_CONTRACT_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
     parameters: { contractCommand: { kind, entityId: launch.entityId }, contractForm: supplied, contractContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'buyer-contract-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: kind === 'CONFIRM' ? 'CAUTION' : 'DEFAULT', actions: [] }],
-    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, draft, contingency, supplied)], suggestions: [],
+    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, draft, contingency, files, supplied)], suggestions: [],
   };
 }
 
@@ -234,6 +239,7 @@ async function confirmContract(ctx: ConfirmCapabilityContext): Promise<ConfirmCa
           ...(d.earnestRecipient ? { earnestMoneyRecipient: String(d.earnestRecipient) } : {}),
           ...(d.sellerCredits !== undefined ? { sellerCreditsCents: Math.round(Number(d.sellerCredits) * 100) } : {}),
           ...(d.specialConditions ? { specialConditions: String(d.specialConditions) } : {}),
+          ...(d.file ? { sourceDocumentId: String(d.file) } : {}),
           ...Object.fromEntries(LIST_FIELDS.filter(([key]) => d[key] !== undefined).map(([key]) => [key, d[key]])),
         } as never);
         title = 'Draft updated';

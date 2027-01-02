@@ -20,6 +20,8 @@ require('../../src/services/ask/askOrchestrator.service.ts');
 const { BuyerAcquisitionService: Acq } = require('../../src/services/buyerAcquisition.service.ts');
 const { BuyerPurchaseLoanEstimateService: LE } = require('../../src/services/buyerPurchaseLoanEstimate.service.ts');
 const { BuyerTitleEscrowService: Title } = require('../../src/services/buyerTitleEscrow.service.ts');
+const { BuyerClosingDayService } = require('../../src/services/buyerClosingDay.service.ts');
+BuyerClosingDayService.get = async () => ({ signedDocument: null });
 const command = require('../../src/services/ask/support/buyerPlanSetupCommand.ts');
 const { setupCommandResult } = require('../../src/services/ask/handlers/buyerPlanSetupCommands.handler.ts');
 
@@ -124,5 +126,7 @@ test('the controls are allowlisted on their answers and the back action on the c
   assert.equal(applicable('buyer-setup-path', 'BUYER_LOAN_ESTIMATES'), true);
   assert.equal(applicable('buyer-setup-inspection', 'BUYER_INSPECTION_REVIEW'), true);
   assert.equal(applicable('buyer-setup-title-contact', 'BUYER_TITLE_ESCROW_READINESS'), true);
+  assert.equal(applicable('buyer-setup-title-files', 'BUYER_TITLE_ESCROW_READINESS'), true);
+  assert.equal(applicable('buyer-setup-signed-papers', 'BUYER_CLOSING_DAY_READINESS'), true);
   assert.equal(applicable('buyer-setup-back', OP), true);
 });

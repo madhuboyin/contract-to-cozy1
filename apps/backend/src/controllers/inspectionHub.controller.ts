@@ -3,6 +3,7 @@ import { Response, NextFunction } from 'express';
 import { CustomRequest as Request } from '../types';
 import * as hubService from '../services/inspectionHub.service';
 import { ingestInspectionReport } from '../services/inspectionExtraction.service';
+import { findingFor, readsFindingText } from '../services/inspectionFindingVisibility';
 import { applyWriteBacks, getWriteBackPreview } from '../services/inspectionWriteBack.service';
 import { APIError } from '../middleware/error.middleware';
 import { inspectionReportFingerprint, reviewInspectionReportWithEffects } from '../services/inspectionReportReviewOperations';
@@ -128,11 +129,16 @@ export async function archiveReport(req: Request, res: Response, next: NextFunct
 export async function listFindings(req: Request, res: Response, next: NextFunction) {
   try {
     const grouped = req.query.grouped === 'true';
-    const findings = await hubService.listFindings(
+    const all = await hubService.listFindings(
       req.params.reportId,
       req.params.propertyId,
       { groupBySystem: grouped },
     );
+    // Ask says it is asking (`surface=ask`): there the text is the owner's alone.
+    const full = readsFindingText(req.householdRole, req.query.surface);
+    const findings = Array.isArray(all)
+      ? all.map((finding) => findingFor(finding, full))
+      : Object.fromEntries(Object.entries(all).map(([system, rows]) => [system, rows.map((finding) => findingFor(finding, full))]));
     res.json({ success: true, data: { findings } });
   } catch (err) { next(err); }
 }
@@ -240,6 +246,7 @@ export async function listOpenItems(req: Request, res: Response, next: NextFunct
       success: true,
       data: {
         ...result,
+        findings: result.findings.map((finding) => findingFor(finding, readsFindingText(req.householdRole))),
         propertyContext: {
           propertyId: req.params.propertyId,
           contextVersion: protectionContext.contextVersion,
@@ -338,7 +345,7 @@ export async function getFixDisclosureDecisions(req: Request, res: Response, nex
       req.params.reportId,
       req.params.propertyId,
     );
-    res.json({ success: true, data: { findings } });
+    res.json({ success: true, data: { findings: findings.map((finding) => findingFor(finding, readsFindingText(req.householdRole))) } });
   } catch (err) { next(err); }
 }
 

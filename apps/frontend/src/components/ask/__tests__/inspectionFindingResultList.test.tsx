@@ -51,7 +51,7 @@ test('live-state rules mirror the service: accept needs an open, unaccepted find
 test('a finding opens inline, re-read through its report, with a link to the report page', async () => {
   await open([finding({ id: 'other' }), finding()]);
   await waitFor(() => expect(screen.getByText('Several shingles are missing on the north slope.')).toBeInTheDocument());
-  expect(mockedList).toHaveBeenCalledWith('home', 'report-1');
+  expect(mockedList).toHaveBeenCalledWith('home', 'report-1', false, 'ask');
   expect(screen.getByText('$300 – $600')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /Open the report/ })).toHaveAttribute('href', '/dashboard/properties/home/inspection-hub/report-1?findingId=finding-1');
 });

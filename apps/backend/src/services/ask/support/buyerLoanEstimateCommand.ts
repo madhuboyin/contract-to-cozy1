@@ -2,6 +2,7 @@
 // mirroring BuyerPurchaseLoanEstimateService. A Loan Estimate figure is a draft until the buyer confirms every required figure against the document;
 // selecting an offer is a planning record, and "intent to proceed" is a separate explicit note. Ask never applies, locks a rate or contacts a lender.
 import { z } from 'zod';
+import { buyerFile } from './buyerFiles';
 
 export const LE_ENTITY_TYPE = 'BUYER_LOAN_ESTIMATE_REVISION';
 export const LE_MESSAGES = {
@@ -57,8 +58,8 @@ const figures = {
   rateLockStatus: z.preprocess(blank, z.enum(['LOCKED', 'NOT_LOCKED', 'UNKNOWN']).optional()), rateLockExpirationDate: date,
 };
 export const LE_SCHEMAS = {
-  OFFER_ADD: z.object({ lenderName: z.string().trim().min(1).max(200), ...figures }).strict(),
-  DRAFT_EDIT: z.object(figures).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' }),
+  OFFER_ADD: z.object({ lenderName: z.string().trim().min(1).max(200), ...figures, file: buyerFile }).strict(),
+  DRAFT_EDIT: z.object({ ...figures, file: buyerFile }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' }),
   CONFIRM: z.object({ fields: z.array(z.string()).max(LE_FIELD_KEYS.length) }).strict()
     .refine((v) => v.fields.every((f) => f in LE_FIELD_VALUES), { message: 'Unknown field.' })
     .refine((v) => LE_FIELD_KEYS.every((f) => v.fields.includes(f)), { message: 'Check every figure against the document.' }),

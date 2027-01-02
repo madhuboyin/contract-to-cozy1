@@ -4,6 +4,7 @@
 // Photos and documents attach where records are added; Ask records the walkthrough's plan, what was seen, and what was done about each problem. Ask
 // does not tell anyone to close, delay or withhold funds: that stays with the buyer's professionals, and the answers say so.
 import { z } from 'zod';
+import { buyerFile } from './buyerFiles';
 
 export const WALKTHROUGH_ENTITY_TYPES = { OBSERVATION: 'BUYER_WALKTHROUGH_OBSERVATION', ISSUE: 'BUYER_WALKTHROUGH_ISSUE' } as const;
 export const WALKTHROUGH_MESSAGES = {
@@ -52,14 +53,14 @@ export const WALKTHROUGH_SCHEMAS = {
   }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' }),
   OBSERVATION_ADD: z.object({
     area: z.string().trim().min(1).max(160), category: z.enum(OBSERVATION_CATEGORIES.map((c) => c[0]) as [string, ...string[]]),
-    status: z.enum(['NOT_REVIEWED', 'ACCEPTABLE', 'ISSUE', 'NOT_APPLICABLE']), notes,
+    status: z.enum(['NOT_REVIEWED', 'ACCEPTABLE', 'ISSUE', 'NOT_APPLICABLE']), notes, file: buyerFile,
   }).strict(),
-  OBSERVATION_REVIEW: z.object({ status: z.enum(['ACCEPTABLE', 'ISSUE', 'NOT_APPLICABLE']), notes }).strict(),
+  OBSERVATION_REVIEW: z.object({ status: z.enum(['ACCEPTABLE', 'ISSUE', 'NOT_APPLICABLE']), notes, file: buyerFile }).strict(),
   ISSUE_ADD: z.object({
-    category: z.enum(ISSUE_CATEGORIES.map((c) => c[0]) as [string, ...string[]]), title: z.string().trim().min(1).max(200), notes, blocking: yesNo,
+    category: z.enum(ISSUE_CATEGORIES.map((c) => c[0]) as [string, ...string[]]), title: z.string().trim().min(1).max(200), notes, blocking: yesNo, file: buyerFile,
   }).strict(),
   ISSUE_UPDATE: z.object({
-    status: z.enum(['ROUTED_TO_PROFESSIONAL', 'RESOLVED', 'ACCEPTED_AS_IS']), routedToRole: z.preprocess(blank, z.enum(['BUYER_AGENT', 'ATTORNEY', 'TITLE_ESCROW', 'OTHER']).optional()), notes,
+    status: z.enum(['ROUTED_TO_PROFESSIONAL', 'RESOLVED', 'ACCEPTED_AS_IS']), routedToRole: z.preprocess(blank, z.enum(['BUYER_AGENT', 'ATTORNEY', 'TITLE_ESCROW', 'OTHER']).optional()), notes, file: buyerFile,
   }).strict().refine((v) => v.status !== 'ROUTED_TO_PROFESSIONAL' || Boolean(v.routedToRole), { message: 'Choose who is receiving it.' }),
 } as const;
 export function parseWalkthroughAnswer(kind: WalkthroughFormKind, answer: unknown) {

@@ -75,7 +75,7 @@ function FindingDetail({ item, expectedPropertyId, disabled, onAction, onAccessL
     setLoading(true);
     setError(null);
     setFinding(null);
-    api.listInspectionFindings(expectedPropertyId, item.parentId)
+    api.listInspectionFindings(expectedPropertyId, item.parentId, false, 'ask')
       .then((findings) => {
         if (!active) return;
         const live = Array.isArray(findings) ? findings.find((candidate) => candidate.id === item.id) : undefined;
@@ -123,7 +123,7 @@ function FindingDetail({ item, expectedPropertyId, disabled, onAction, onAccessL
           <div><dt className="text-xs text-slate-500">Condition</dt><dd className="mt-0.5 font-medium text-slate-900">{label(finding.conditionRating)}</dd></div>
           <div><dt className="text-xs text-slate-500">Status</dt><dd className="mt-0.5 font-medium text-slate-900">{label(finding.status)}</dd></div>
           <div><dt className="text-xs text-slate-500">Work</dt><dd className="mt-0.5 font-medium text-slate-900">{label(finding.workDisposition)}</dd></div>
-          <div><dt className="text-xs text-slate-500">Estimated cost</dt><dd className="mt-0.5 font-medium text-slate-900">{cost(finding.estimatedCostCentsLow, finding.estimatedCostCentsHigh)}</dd></div>
+          <div><dt className="text-xs text-slate-500">Estimated cost</dt><dd className="mt-0.5 font-medium text-slate-900">{finding.private ? 'Shown to the owner' : cost(finding.estimatedCostCentsLow, finding.estimatedCostCentsHigh)}</dd></div>
           {finding.resolutionMethod && <div><dt className="text-xs text-slate-500">Resolved by</dt><dd className="mt-0.5 font-medium text-slate-900">{label(finding.resolutionMethod)}</dd></div>}
         </dl>
         {actions.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{actions.map((action) => <button key={action.id} type="button" disabled={disabled} data-finding-action={action.id}

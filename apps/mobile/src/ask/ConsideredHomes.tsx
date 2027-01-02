@@ -13,8 +13,9 @@ import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, useTheme } from '../ui/theme';
 import { More } from './CaptureForms';
-import { arrived, costLine, lostReply, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
+import { arrived, costLine, costSoFar, dollars, lostReply, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
 import { ChoiceField } from './ChoiceField';
+import { LoanTerm } from './LoanTerm';
 import { FormCard, FormRow, NAME_FITS, RowName, TextRow } from './FormRows';
 import { useComparison, useMove, useScenarios } from './HomePages';
 import { Btn } from './Interactions';
@@ -146,6 +147,8 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
       return <FormRow key={field.key} first={first} line theme={theme} view={fieldRef(field.key)}><ChoiceField row={<RowName grow theme={theme} label={field.label} changed={!!editing && value !== original.state} />} label={field.label} options={options} chosen={value ? [value] : []} disabled={busy || !!unsure}
         onToggle={state => setValues(v => ({ ...v, state }))} /></FormRow>;
     }
+    if (field.key === 'mortgageTermMonths') return <LoanTerm key={`${field.key}:${editing?.id ?? 'new'}`} first={first} theme={theme} view={fieldRef(field.key)} value={value} disabled={busy || !!unsure} changed={!!editing && value !== original[field.key]}
+      problem={attempted ? read.problems[field.key] : null} onChange={term => setValues(v => ({ ...v, mortgageTermMonths: term }))} />;
     return (
       <TypingContext.Provider key={field.key} value={inputRef(field.key)}><TextRow first={first} theme={theme} view={fieldRef(field.key)} short={field.label.length <= NAME_FITS} label={field.label} value={value} disabled={busy || !!unsure}
         name={<RowName theme={theme} label={field.label} changed={!!editing && value.trim() !== original[field.key]} />}
@@ -168,9 +171,12 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
 
   if (editing !== undefined) {
     const blocked = attempted && Object.keys(read.problems).length > 0;
+    const cost = costSoFar(read.body);
+    const known = cost.cashToCloseCents !== null || cost.monthlyCents !== null;
     return (
       <FormSheet visible={open} title={editing ? 'Edit ' + editing.label : 'Add a home'} page={page} onCancel={cancel} onAside={() => { if (!busy) onClose(); }}
         footer={<>
+          {known ? <Text testID="cost-so-far" style={[styles.note, styles.bold, { color: theme.text }]}>{[cost.cashToCloseCents === null ? null : `About ${dollars(cost.cashToCloseCents)} to close`, cost.monthlyCents === null ? null : `about ${dollars(cost.monthlyCents)} a month`].filter(Boolean).join(' · ').replace(/^a/, 'A')}</Text> : null}
           {blocked ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fix the marked details to continue.</Text> : null}
           {problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}
           <Btn theme={theme} wide kind="primary" label={busy ? (unsure ? 'Checking…' : 'Saving…') : unsure ? 'Check whether it was added' : editing ? 'Save changes' : 'Add this home'} disabled={busy} onPress={() => void save()} />
@@ -180,7 +186,8 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
           onFound={found => setValues(v => ({ ...v, addressLine: [found.address, found.unit].filter(Boolean).join(', '), city: found.city, state: found.state, postalCode: found.zipCode }))} />}
         {attempted && read.problems.addressLine ? <Text style={[styles.note, { color: theme.critical }]}>{read.problems.addressLine}</Text> : null}
         {shown.length > 8 ? underHeadings(shown) : lay(shown)}
-        {extra.some(f => f.group === 'COSTS' || f.group === 'FINANCING') ? <Text style={muted}>Add taxes, insurance and your loan to see what it would cost to buy and own.</Text> : null}
+        {!known && !read.body.listPriceCents ? <Text style={muted}>Add the price, taxes, insurance and your loan to see what it would cost to buy and own.</Text>
+          : <Text style={muted}>{known ? ['An estimate from your numbers, not a lender’s quote', costLine(cost).split('. ')[1]].filter(Boolean).join('. ') : costLine(cost)}.</Text>}
         <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}><View style={styles.groups}>{underHeadings(extra)}</View></More>
       </FormSheet>
     );

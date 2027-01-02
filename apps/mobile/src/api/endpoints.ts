@@ -87,7 +87,8 @@ export interface PurchaseTask {
 export interface HouseholdPerson { userId: string; displayName?: string | null; user: { firstName: string | null; lastName: string | null; email: string } }
 /** GET /api/properties/:propertyId/inspection-hub/reports/:reportId/findings, as far as the app reads it. */
 export interface InspectionFindingRecord {
-  id: string; homeSystem: string; location?: string | null; severity: string; conditionRating?: string | null; status: string; workDisposition: string;
+  id: string; homeSystem: string; subsystem?: string | null; location?: string | null; severity: string; conditionRating?: string | null; status: string; workDisposition: string;
+  /** False only when the server gave everything; the text is never shown otherwise. */ private?: boolean;
   inspectorDescription?: string | null; inspectorRecommendation?: string | null; aiInterpretation?: string | null; estimatedCostCentsLow?: number | null; estimatedCostCentsHigh?: number | null;
 }
 
@@ -277,12 +278,9 @@ export function createEndpoints(http: Http) {
       },
       householdPeople: async (propertyId: string, signal: AbortSignal) =>
         (await get<{ members: HouseholdPerson[] }>(`/api/properties/${enc(propertyId)}/household/members`, signal)).members,
-      /** What an inspector wrote is the owner's alone (owner policy 2026-11-13), so it is asked for only by the owner. */
-      inspectionFinding: async (propertyId: string, reportId: string, findingId: string, signal: AbortSignal): Promise<{ finding: InspectionFindingRecord | null } | null> => {
-        const home = `/api/properties/${enc(propertyId)}`;
-        const { member } = await get<{ member: { role: string } | null }>(`${home}/household/members/me`, signal);
-        if (member?.role !== 'OWNER') return { finding: null };
-        const { findings } = await get<{ findings: InspectionFindingRecord[] }>(`${home}/inspection-hub/reports/${enc(reportId)}/findings`, signal);
+      /** What an inspector wrote is the owner's alone (owner policy 2026-11-13): the server leaves it out for anyone else and says so. */
+      inspectionFinding: async (propertyId: string, reportId: string, findingId: string, signal: AbortSignal): Promise<{ finding: InspectionFindingRecord } | null> => {
+        const { findings } = await get<{ findings: InspectionFindingRecord[] }>(`/api/properties/${enc(propertyId)}/inspection-hub/reports/${enc(reportId)}/findings?surface=ask`, signal);
         const finding = findings.find(f => f.id === findingId);
         return finding ? { finding } : null;
       },

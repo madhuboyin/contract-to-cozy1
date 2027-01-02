@@ -118,7 +118,7 @@ describe('a purchase task', () => {
 describe('an inspection finding', () => {
   const finding = { id: 'f1', title: 'Roof', description: null, meta: [], status: 'OPEN', href: null, entityType: 'INSPECTION_FINDING', parentId: 'r1',
     actions: [action('finding-accept', 'Accept as work', 'Accept this inspection finding as work.', 'INSPECTION_FINDING_UPDATE'), action('finding-resolve', 'Mark resolved', 'Mark this inspection finding resolved.', 'INSPECTION_FINDING_UPDATE')] };
-  const record = { id: 'f1', homeSystem: 'ROOF', location: 'North side', severity: 'MAJOR', conditionRating: null, status: 'OPEN', workDisposition: 'ACCEPTED', inspectorDescription: 'Shingles are missing.', inspectorRecommendation: 'Have a roofer look.', aiInterpretation: '', estimatedCostCentsLow: 80000, estimatedCostCentsHigh: 120000 };
+  const record = { private: false, id: 'f1', homeSystem: 'ROOF', location: 'North side', severity: 'MAJOR', conditionRating: null, status: 'OPEN', workDisposition: 'ACCEPTED', inspectorDescription: 'Shingles are missing.', inspectorRecommendation: 'Have a roofer look.', aiInterpretation: '', estimatedCostCentsLow: 80000, estimatedCostCentsHigh: 120000 };
 
   test('shows what the inspector wrote, and only what it still allows', async () => {
     mockFinding.mockResolvedValue({ finding: record });
@@ -130,13 +130,26 @@ describe('an inspection finding', () => {
     expect(screen.getByRole('button', { name: 'Mark resolved' })).toBeTruthy();
   });
 
-  test('only the owner’s app asks for the inspector’s words', async () => {
+  test('anyone else sees what it is and what was decided, and that the rest is the owner’s', async () => {
+    for (const held of [{ private: true, inspectorDescription: 'PRIVATE' }, { inspectorDescription: 'PRIVATE' }]) {
+      mockFinding.mockResolvedValue({ finding: { ...record, private: undefined, ...held } });
+      await show(list([finding], { id: 'inspection-findings', title: 'Open findings' }));
+      await press(/^Roof/);
+      await screen.findByText('The inspector’s note and cost estimates are only shown to the property owner.');
+      expect(screen.getByLabelText('How serious: Major')).toBeTruthy();
+      expect(screen.getByLabelText('Decision: Accepted')).toBeTruthy();
+      expect(screen.queryByText(/PRIVATE|North side/)).toBeNull();
+      expect(screen.queryByLabelText(/Estimated cost/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Mark resolved' })).toBeTruthy();
+      await screen.unmount();
+    }
+  });
+
+  test('the app says it is asking for Ask, where the words are the owner’s alone', async () => {
     const calls: string[] = [];
-    const api = (role: string) => createEndpoints({ request: async (path: string) => { calls.push(path); return { status: 200, data: path.endsWith('/me') ? { member: { role } } : { findings: [record] } }; } });
-    const signal = new AbortController().signal;
-    expect(await api('CONTRIBUTOR').ask.inspectionFinding('p1', 'r1', 'f1', signal)).toEqual({ finding: null });
-    expect(calls).toEqual(['/api/properties/p1/household/members/me']);
-    expect(await api('OWNER').ask.inspectionFinding('p1', 'r1', 'f1', signal)).toEqual({ finding: record });
+    const api = createEndpoints({ request: async (path: string) => { calls.push(path); return { status: 200, data: { findings: [record] } }; } });
+    expect(await api.ask.inspectionFinding('p1', 'r1', 'f1', new AbortController().signal)).toEqual({ finding: record });
+    expect(calls).toEqual(['/api/properties/p1/inspection-hub/reports/r1/findings?surface=ask']);
   });
 });
 

@@ -4,6 +4,7 @@
 // deadlines. Ask keeps that per-field attestation (the buyer chooses which fields they checked; the property address is always required) rather than
 // offering one blanket confirmation. ContractToCozy does not review contracts; the answers say so.
 import { z } from 'zod';
+import { buyerFile } from './buyerFiles';
 
 export const CONTRACT_ENTITY_TYPE = 'BUYER_CONTRACT_CONTINGENCY';
 export const CONTRACT_MESSAGES = {
@@ -68,7 +69,7 @@ const text = (max: number) => z.preprocess(blank, z.string().trim().max(max).opt
 export const CONTRACT_SCHEMAS = {
   DRAFT_EDIT: z.object({
     acceptedDate: date, targetClosingDate: date, possessionDate: date, earnestMoney: money, earnestRecipient: text(300), sellerCredits: money, specialConditions: text(4000),
-    buyerNames: list(10, 200), sellerNames: list(10, 200), includedItems: list(100, 300), excludedItems: list(100, 300), agreedRepairs: list(100, 500),
+    buyerNames: list(10, 200), sellerNames: list(10, 200), includedItems: list(100, 300), excludedItems: list(100, 300), agreedRepairs: list(100, 500), file: buyerFile,
   }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' }),
   CONTINGENCY_UPDATE: z.object({ status: z.enum(['ACTIVE', 'SATISFIED', 'WAIVED', 'EXPIRED']), dueDate: date }).strict(),
   CONTINGENCY_ADD: z.object({ type: z.enum(Object.keys(CONTRACT_CONTINGENCY_TYPES) as [string, ...string[]]), status: z.enum(['ACTIVE', 'SATISFIED', 'WAIVED', 'EXPIRED']).default('ACTIVE'), dueDate: date }).strict(),

@@ -1051,6 +1051,9 @@ async function buyerTitleEscrowReadinessResult(userId: string, propertyId: strin
   const titleContactActions = (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER ? [{
     id: SETUP_ACTION_IDS.TITLE_CONTACT, label: titleData.contact ? 'Update the title or escrow contact' : 'Add the title or escrow contact', message: SETUP_MESSAGES.TITLE_CONTACT,
     interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
+  }, {
+    id: SETUP_ACTION_IDS.TITLE_FILES, label: 'Attach title, survey or HOA records', message: SETUP_MESSAGES.TITLE_FILES,
+    interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
   }] : [];
   if (!titleData.workspace) {
     return {
@@ -1281,10 +1284,13 @@ async function buyerClosingDayReadinessResult(userId: string, propertyId: string
     body: professionalConfirmed ? 'This purchase has moved to the first-90-day homeowner experience.' : 'Use Purchase tools → Closing checklist, moving and handoff to review identification, documents, funds, blockers and outstanding questions.',
     tone: blockers.length ? 'CAUTION' : 'DEFAULT',
     // Recording the professional close (FRD v1.461): a contributor or owner, once, and only until it is recorded. The command checks every prerequisite.
-    actions: !professionalConfirmed && workspace && canRecordClose ? [{
+    actions: [...(!professionalConfirmed && workspace && canRecordClose ? [{
       id: PROFESSIONAL_CLOSE_ACTION_ID, label: 'Record that my closing is complete', interactionType: 'START_WORKFLOW' as const, message: PROFESSIONAL_CLOSE_MESSAGE,
       operationId: 'BUYER_CLOSING_ITEM_COMMAND' as const, entityType: PROFESSIONAL_CLOSE_ENTITY_TYPE, entityId: propertyId, style: 'SECONDARY' as const,
-    }] : [],
+    }] : []), ...(canRecordClose ? [{
+      id: SETUP_ACTION_IDS.SIGNED_PAPERS, label: closingDayData.signedDocument ? 'Replace my signed papers' : 'Attach my signed papers', interactionType: 'START_WORKFLOW' as const, message: SETUP_MESSAGES.SIGNED_PAPERS,
+      operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
+    }] : [])],
   }];
   // IW-PRES-020 (FRD v1.91): the workspace's five checks as a ring, ahead of the blockers list.
   const ring = buyerClosingDayProgress(workspace, blockers);

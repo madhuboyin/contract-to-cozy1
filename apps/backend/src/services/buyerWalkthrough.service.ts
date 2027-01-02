@@ -1,3 +1,4 @@
+import { findingFor, readsFindingText } from './inspectionFindingVisibility';
 import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type HouseholdRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -91,7 +92,7 @@ export class BuyerWalkthroughService {
     return {
       workspace: workspace ? serialize(workspace) : null,
       context: {
-        findings,
+        findings: findings.map((finding) => findingFor(finding, readsFindingText(role))),
         contractDocuments: contractDocuments.items.map(toWorkflowDocumentSummary),
       },
       evidenceDocuments: evidenceDocuments.map(toWorkflowDocumentSummary),

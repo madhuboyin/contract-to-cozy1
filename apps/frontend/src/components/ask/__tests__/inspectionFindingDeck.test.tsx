@@ -106,7 +106,7 @@ test('Details opens the live finding in the sheet, read-only, so decisions stay 
   const sheet = await screen.findByRole('dialog', { name: 'Finding detail: ELECTRICAL: Finding breaker' });
   expect(await within(sheet).findByText('Two wires share one breaker terminal.')).toBeInTheDocument();
   expect(within(sheet).queryByRole('button', { name: 'Accept as work' })).not.toBeInTheDocument();
-  expect(mockedList).toHaveBeenCalledWith('home', 'report-1');
+  expect(mockedList).toHaveBeenCalledWith('home', 'report-1', false, 'ask');
 });
 
 test('a refreshed result (after confirming) starts a fresh deck over what is still open', async () => {

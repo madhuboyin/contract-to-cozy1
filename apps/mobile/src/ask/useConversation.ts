@@ -1,6 +1,7 @@
 import { haptics } from '../ui/haptics';
+import { QueryClientContext } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { ApiError } from '../api/errors';
 import { nativeMedia } from '../media/nativeMedia';
@@ -47,6 +48,9 @@ const NOT_CHECKED = 'We couldn’t check the latest version. Try again.';
 export function useConversation(propertyId: string | null, accountId: string | null, shopping = false) {
   // Nothing is asked until there is a home, or the person said they are looking for one.
   const ready = !!propertyId || shopping;
+  const reads = useContext(QueryClientContext);
+  /** Something was saved: the purchase as it was read before is out of date, so Home reads it again rather than showing it first. */
+  const savedSomething = useCallback(() => reads?.removeQueries({ queryKey: ['purchase'] }), [reads]);
   const [sessionId, setSessionId] = useState(() => randomUUID());
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState('');
@@ -400,9 +404,10 @@ export function useConversation(propertyId: string | null, accountId: string | n
         case 'gone': return [{ id: turn.id, question: turn.question, state: 'rejected', message: 'This answer is no longer available.' }];
       }
     }));
+    if (outcome.kind === 'updated') savedSomething();
     if (outcome.kind === 'updated') haptics[outcome.answer.blocks.some(b => b.type === 'WORKFLOW_PROGRESS' && b.status === 'COMPLETED') ? 'done' : 'tap']();
     else if (outcome.kind !== 'pending') haptics.failed();
-  }, []);
+  }, [savedSomething]);
 
   /** Settle an action's outcome: forget a known one, read the next revision, then show it. */
   const finish = useCallback(async (turnId: string, input: ActInput, raw: ActOutcome, started: number) => {
@@ -528,6 +533,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
       flying.current.delete(operationId);
       void untrack(operationId);
       answer = outcome.answer;
+      savedSomething();
       const receipt = answer.blocks.find(b => b.type === 'WORKFLOW_PROGRESS' && b.status === 'COMPLETED');
       if (next.action === 'confirm' && receipt?.type === 'WORKFLOW_PROGRESS') {
         haptics.done();
@@ -539,7 +545,7 @@ export function useConversation(propertyId: string | null, accountId: string | n
     const shown = show(asTurn(bound?.revision));
     if (!bound && needsReview(answer)) void bindTurn(id, executionId, started);
     return shown;
-  }, [propertyId, ready, sessionId, settle, track, untrack, finish, bindTurn]);
+  }, [propertyId, ready, sessionId, settle, track, untrack, finish, bindTurn, savedSomething]);
 
   return {
     runQuick,

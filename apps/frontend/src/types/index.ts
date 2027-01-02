@@ -7066,6 +7066,8 @@ export interface InspectionFinding {
   location?: string;
   conditionRating: InspectionConditionRating;
   severity: InspectionFindingSeverity;
+  /** The inspector's text and the costs were held back from this person. */
+  private?: boolean;
   inspectorDescription: string;
   inspectorRecommendation: string;
   aiInterpretation: string;

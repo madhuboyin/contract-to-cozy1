@@ -6,6 +6,7 @@
 // from canonical sources on every read rather than self-reported, per the
 // plan's exit gate: "Seller readiness reflects real property work and
 // records, not generic tasks or self-reported completion percentages."
+import { INSPECTOR_NOTE_PRIVATE, readsFindingText } from './inspectionFindingVisibility';
 import type {
   HouseholdRole,
   SaleCaseStatus,
@@ -1156,6 +1157,8 @@ export class PropertySaleCaseService {
     const recommendedIds = computeBudgetRecommendation(readinessItemRows, saleCase.budgetRange);
     const readinessItems = readinessItemRows.map((item) => ({
       ...item,
+      // The detail of an inspection item is the inspector's own text.
+      ...(item.sourceEntityType === 'INSPECTION_FINDING' && !readsFindingText(access.role) ? { detail: INSPECTOR_NOTE_PRIVATE } : {}),
       recommendedForBudget: recommendedIds.has(item.id),
     }));
 

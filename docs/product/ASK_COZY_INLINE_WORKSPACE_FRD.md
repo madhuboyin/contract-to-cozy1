@@ -1,5 +1,14 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.704 — Who reads what an inspector wrote, and entering a home you're considering.**
+- **Inspection privacy, on the server.** The inspection endpoints returned the inspector's text and the cost estimates to every member. Now `inspectionFindingVisibility.ts` decides it once: the owner reads everything; a viewer gets only the structured finding, everywhere (findings, open items, fix-or-disclose, purchase evidence, walkthrough, the sale checklist, and the findings of a repair negotiation); a contributor keeps the text on the website's report pages, where they edit it, but not in Ask (`?surface=ask`, sent by the website's Ask and the app). Each row says `private`. Not covered: text someone wrote or copied into a negotiation case's own description, inputs and drafts.
+- **Findings for others in the home (app).** They see where it is, how serious, its status and what was decided, and the buttons they may use, with a line saying the rest is the owner's.
+- **Purchase card (app).** After a saved change, the earlier reading is dropped, so Home never opens with old numbers.
+- **Homes you're considering (app).** The cost to close and per month is worked out while typing, with the server's own sums (shared cases in `homeCostCases.json`, run by both). The loan term is chosen (30, 20, 15 or 10 years) or typed in years and months. A listing link is checked in full, and `https://` is added when left off.
+- **Files on the buyer's forms (website's Ask and app).** One optional file, chosen from Home Records or added there from the form (`support/buyerFiles.ts`): the contract (contract draft), the Loan Estimate (new offer, draft), an insurance quote, the binder or declarations page (binding, proof), a photo (walkthrough observation and issue). Two new forms in `BUYER_PLAN_SETUP_COMMAND` cover what had none: `TITLE_FILES` (title report, survey, HOA records) from title and escrow readiness, and `SIGNED_PAPERS` from closing-day readiness. The file is stored in the same place the website's buyer pages use, named in the review and attached only once confirmed. An upload itself is saved to Home Records at once, where the household can see it, and the form says so. Nothing is read from a file, and attaching one marks nothing as reviewed.
+- Not covered: the Closing Disclosure form takes no file, and the closing-day checklist itself is still filled in only on the website.
+- Not run on a phone, a real database or the AI service.
+
 **Revision 1.703 — Home Buyer after closing: a new owner's purchase answers work, and nothing closing left behind is hidden.**
 - **Fixed: answers refused after closing.** Once a home is owned, the stage rule treated every buyer operation as buying-only, so a new owner's "What's left to do", "Moving tasks" and "First 90 days' costs" (app and website) got "This home isn't in a purchase". The plan status, deadlines, move status, cost readiness, and completing or changing a task are now also answered while the home is `RECENT_OWNER` (`recentOwner` on `AskAudiencePolicy`). Contract, loan, disclosure, walkthrough, closing day, adding a closing task and pausing or cancelling stay buying-only. An established owner still gets the stage notice.
 - **Tasks left from before closing.** They hold up the move into regular home care on day 90 (`ensureRecurringHandoff`), and were not shown. They now have their own section, the answer says what they hold up, and each can be marked complete or, new, not needed (`buyer-task-not-needed`, confirmed like every change). The app's home card says how many there are (`openFromBeforeClosing`). This corrects 1.702: the plan moves by itself after day 90 only when none of these is open.
@@ -618,7 +627,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.703
+**Version:** 1.704
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

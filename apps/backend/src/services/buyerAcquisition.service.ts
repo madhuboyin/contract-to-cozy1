@@ -1,3 +1,4 @@
+import { findingFor, readsFindingText } from './inspectionFindingVisibility';
 import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import {
   BuyerFindingDisposition,
@@ -881,8 +882,9 @@ export class BuyerAcquisitionService {
     ]);
     // Verification (verify or reject with notes) now applies to both stores: a Home Record's own verificationStatus (see verifyDocument
     // below, which routes to homeRecordsService.setVerification) or a transitional legacy document's status update.
+    const full = readsFindingText(access.role);
     return {
-      reports,
+      reports: reports.map((report) => ({ ...report, findings: report.findings.map((finding) => findingFor(finding, full)) })),
       documents: documents.items.map((document) => ({
         id: document.id,
         name: document.title,

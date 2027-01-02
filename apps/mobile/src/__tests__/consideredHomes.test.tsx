@@ -2,7 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { ApiError } from '../api/errors';
-import { arrived, costLine, readScenario, scenarioValues, homeChanges, homeLine, homeValues, mentionsHomes, readHome } from '../ask/buyerHomes';
+import costCases from './homeCostCases.json';
+import { arrived, costLine, costSoFar, webLink, readScenario, scenarioValues, homeChanges, homeLine, homeValues, mentionsHomes, readHome } from '../ask/buyerHomes';
 
 const mockList = jest.fn();
 const mockAdd = jest.fn();
@@ -46,10 +47,25 @@ describe('the rules', () => {
     expect(body).toMatchObject({ label: 'Maple', listPriceCents: 42_500_050, mortgageTermMonths: 90, hoaMonthlyCents: 0, bedrooms: null, city: null });
   });
   test('what makes no sense is refused with its name, not adjusted', () => {
-    expect(readHome({ listPriceCents: 'lots', bedrooms: '2.5', downPaymentPercent: '120', yearBuilt: '12', listingUrl: 'zillow.com', bathrooms: '-1' }).problems).toEqual({
+    expect(readHome({ listPriceCents: 'lots', bedrooms: '2.5', downPaymentPercent: '120', yearBuilt: '12', listingUrl: 'maple street', bathrooms: '-1' }).problems).toEqual({
       label: 'Enter the address or a name.', listPriceCents: 'Price must be a number.', bedrooms: 'Bedrooms must be a whole number.', downPaymentPercent: 'Down payment must be at most 100.',
-      yearBuilt: 'Year built must be at least 1600.', listingUrl: 'Start the link with http:// or https://.', bathrooms: 'Bathrooms must be a number.' });
+      yearBuilt: 'Year built must be at least 1600.', listingUrl: 'Enter the whole web address, such as https://example.com/listing.', bathrooms: 'Bathrooms must be a number.' });
     expect(readHome({ label: 'x', listPriceCents: '99999999' }).problems.listPriceCents).toMatch(/at most 20,000,000/);
+  });
+  test('a listing link is checked in full, and https:// is added when it was left off', () => {
+    for (const [typed, kept] of [['zillow.com/homedetails/1_zpid/', 'https://zillow.com/homedetails/1_zpid/'], ['HTTP://Example.com', 'HTTP://Example.com'], ['https://www.redfin.com/NC/x?a=1#b', 'https://www.redfin.com/NC/x?a=1#b'], ['example.com:8080/x', 'https://example.com:8080/x']]) expect(webLink(typed)).toBe(kept);
+    for (const typed of ['https://', 'https://zillow', 'https://zillow.com/a b', 'javascript:alert(1)', 'ftp://example.com/x', 'maple', 'https://.com', 'mailto:a@example.com']) expect(webLink(typed)).toBeNull();
+  });
+  test('a loan runs for years, or years and months', () => {
+    expect(readHome({ label: 'x', mortgageTermMonths: '30' }).body.mortgageTermMonths).toBe(360);
+    expect(readHome({ label: 'x', mortgageTermMonths: '7y 1m' }).body.mortgageTermMonths).toBe(85);
+    expect(homeValues({ ...maple, mortgageTermMonths: 85 }).mortgageTermMonths).toBe('7y 1m');
+    expect(readHome({ label: 'x', mortgageTermMonths: '7y 12m' }).problems.mortgageTermMonths).toBe('Months go from 0 to 11.');
+    expect(readHome({ label: 'x', mortgageTermMonths: '0y 6m' }).problems.mortgageTermMonths).toMatch(/at least 1/);
+  });
+  test.each(costCases as Array<{ name: string; home: object; cost: { missing: string[] } }>)('the cost while typing is the server’s: $name', ({ home, cost }) => {
+    const mine = costSoFar(home);
+    expect({ ...mine, missing: [...mine.missing].sort() }).toEqual({ ...cost, missing: [...cost.missing].sort() });
   });
   test('a slip in a number is asked about, not read as another number', () => {
     for (const [listPriceCents, downPaymentPercent] of [['4,50,000', '20'], ['5%', '$20']]) expect(Object.keys(readHome({ label: 'x', listPriceCents, downPaymentPercent }).problems)).toContain('listPriceCents');
@@ -71,7 +87,7 @@ describe('the rules', () => {
     expect(costLine({ cashToCloseCents: 9_200_000, monthlyCents: null, missing: ['mortgageTermMonths', 'annualInsuranceCents'] })).toBe('$92,000 to close. For the rest, add insurance a year and loan term');
   });
   test('a saved home reads back unchanged, and only edits are sent', () => {
-    expect(homeValues(maple)).toMatchObject({ listPriceCents: '425000', mortgageTermMonths: '7.5', city: 'Durham', notes: '' });
+    expect(homeValues(maple)).toMatchObject({ listPriceCents: '425000', mortgageTermMonths: '7y 6m', city: 'Durham', notes: '' });
     expect(homeChanges(maple, readHome(homeValues(maple)).body)).toEqual({});
     expect(homeChanges(maple, readHome({ ...homeValues(maple), bedrooms: '', city: 'Raleigh' }).body)).toEqual({ bedrooms: null, city: 'Raleigh' });
   });
@@ -300,4 +316,28 @@ describe('under contract', () => {
     await press('Add it as under contract');
     await screen.findByText('It’s in your homes');
   });
+});
+
+test('the form works the cost out while the numbers go in, and the loan is chosen or typed', async () => {
+  await show();
+  await screen.findByText('Compare before you buy');
+  await act(async () => { press('Add a home'); });
+  await act(async () => { press('Additional details'); });
+  expect(screen.queryByTestId('cost-so-far')).toBeNull();
+  await act(async () => { type('Price ($)', '425000'); });
+  await act(async () => { type('Down payment (%)', '20'); });
+  await act(async () => { type('Closing costs (%)', '3'); });
+  expect(screen.getByTestId('cost-so-far')).toHaveTextContent('About $97,750 to close');
+  expect(screen.getByText(/not a lender’s quote\. For the rest, add property tax a year/)).toBeTruthy();
+  await act(async () => { type('Property tax a year ($)', '5100'); });
+  await act(async () => { type('Insurance a year ($)', '1800'); });
+  await act(async () => { type('Mortgage rate (%)', '6.25'); });
+  await act(async () => { press('Loan term'); });
+  await act(async () => { fireEvent.press(screen.getByRole('radio', { name: '30 years' })); });
+  expect(screen.getByTestId('cost-so-far')).toHaveTextContent(/^About \$97,750 to close · about \$2,6\d\d a month$/);
+  await act(async () => { press('Loan term'); });
+  await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Another length' })); });
+  await act(async () => { type('Years', '7'); });
+  await act(async () => { type('Months', '6'); });
+  expect(screen.getByTestId('cost-so-far')).toHaveTextContent(/about \$\d,\d{3} a month$/);
 });

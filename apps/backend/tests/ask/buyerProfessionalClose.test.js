@@ -182,10 +182,12 @@ test('the closing-day readiness answer offers the action to a contributor until 
   };
   try {
     const summary = (result) => result.blocks.find((b) => b.id === 'buyer-closing-day-summary');
+    // Signed papers can be attached before or after the close is recorded (FRD 1.704).
+    const FILES = ['buyer-setup-signed-papers', 'Attach my signed closing papers.', 'BUYER_PLAN_SETUP_COMMAND', undefined, undefined];
     assert.deepEqual(summary(await readiness('CONTRIBUTOR', READY)).actions.map((a) => [a.id, a.message, a.operationId, a.entityType, a.entityId]),
-      [[command.PROFESSIONAL_CLOSE_ACTION_ID, MESSAGE, OP, command.PROFESSIONAL_CLOSE_ENTITY_TYPE, 'prop-1']]);
+      [[command.PROFESSIONAL_CLOSE_ACTION_ID, MESSAGE, OP, command.PROFESSIONAL_CLOSE_ENTITY_TYPE, 'prop-1'], FILES]);
     assert.deepEqual(summary(await readiness('VIEWER', READY)).actions, []);
-    assert.deepEqual(summary(await readiness('CONTRIBUTOR', view({ workspace: { professionalClosingConfirmedAt: '2026-10-21T00:00:00.000Z' } }))).actions, []);
-    assert.deepEqual(summary(await readiness('CONTRIBUTOR', view({ workspace: null }))).actions, []);
+    assert.deepEqual(summary(await readiness('CONTRIBUTOR', view({ workspace: { professionalClosingConfirmedAt: '2026-10-21T00:00:00.000Z' } }))).actions.map((a) => a.id), [FILES[0]]);
+    assert.deepEqual(summary(await readiness('CONTRIBUTOR', view({ workspace: null }))).actions.map((a) => a.id), [FILES[0]]);
   } finally { HomeBuyerTaskService.getClosingHomePresentation = savedPresentation; }
 });

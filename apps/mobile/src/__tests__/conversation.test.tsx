@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react-native';
 import type { UploadForm } from '../api/multipart';
 
@@ -97,6 +98,22 @@ async function withAnswer() {
   await act(async () => { await hook.result.current.send('Mark it done'); });
   return hook;
 }
+
+test('a save puts the purchase as it was read before out of use, so Home never opens with it', async () => {
+  const client = new QueryClient();
+  client.setQueryData(['purchase', 'A'], { old: true });
+  client.setQueryData(['concierge-home', 'A'], { kept: true });
+  mockApi.ask.execution.mockResolvedValueOnce(pendingConfirm);
+  mockApi.ask.createExecution.mockResolvedValueOnce({ status: 201, data: pendingConfirm });
+  const { result } = await renderHook(() => useConversation('A', 'user-1'), { wrapper: ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider> });
+  await act(async () => { await result.current.send('Mark it done'); });
+  expect(client.getQueryData(['purchase', 'A'])).toEqual({ old: true });
+  mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } });
+  await act(async () => { await result.current.act(result.current.turns[0].id, 'e1', 'confirm', { confirmationVersion: 1, consentConfirmed: true }); });
+  expect(client.getQueryData(['purchase', 'A'])).toBeUndefined();
+  expect(client.getQueryData(['concierge-home', 'A'])).toEqual({ kept: true });
+  client.clear();
+});
 
 test('confirming sends its operation ID as the idempotency key and updates the same answer in place', async () => {
   mockApi.ask.act.mockResolvedValueOnce({ status: 200, data: { ...pendingConfirm, status: 'COMPLETED', confirmation: null } });

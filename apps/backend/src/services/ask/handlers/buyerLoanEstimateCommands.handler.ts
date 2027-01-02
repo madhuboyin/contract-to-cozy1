@@ -10,6 +10,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerPurchaseLoanEstimateService } from '../../buyerPurchaseLoanEstimate.service';
 import {
   LE_CAPTURE_KEYS, LE_ENTITY_TYPE, LE_FIELD_KEYS, LE_FIELD_LABELS, LE_FIELD_VALUES, LE_MESSAGES, LOAN_TYPE_LABELS, LOCK_STATUS_LABELS, hasValue, leKindFromMessage,
@@ -32,7 +33,7 @@ interface Revision {
   noteRateBps: number | null; aprBps: number | null; monthlyPrincipalAndInterestCents: number | null; monthlyMortgageInsuranceCents: number | null;
   estimatedTotalMonthlyPaymentCents: number | null; loanCostsCents: number | null; lenderCreditsCents: number | null; discountPointsBps: number | null;
   discountPointsCents: number | null; prepaidAndEscrowCents: number | null; cashToCloseCents: number | null; cashToCloseDirection: string | null;
-  rateLockStatus: string | null; rateLockExpirationDate: string | null;
+  rateLockStatus: string | null; rateLockExpirationDate: string | null; sourceDocumentId?: string | null;
 }
 interface Offer { id: string; lenderName: string; updatedAt: string; revisions: Revision[] }
 interface Snapshot { purchasePath: string; selection: { offerId: string; revisionId: string } | null; offers: Offer[] }
@@ -51,7 +52,7 @@ const valueText = (key: string, revision: Revision) => {
   return dollars(Number(raw));
 };
 
-function formCapture(kind: LeFormKind, contextVersion: string, revision: Revision | null, entered?: Record<string, unknown>): AskCaptureRequest {
+function formCapture(kind: LeFormKind, contextVersion: string, revision: Revision | null, files: BuyerFileOptions, entered?: Record<string, unknown>): AskCaptureRequest {
   const day = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } });
   const money = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 1_000_000_000 } });
   const percent = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 50 } });
@@ -65,12 +66,14 @@ function formCapture(kind: LeFormKind, contextVersion: string, revision: Revisio
     money('prepaidAndEscrow', 'Prepaids and escrow ($)'), money('cashToClose', 'Cash to close ($)'),
     select('cashToCloseDirection', 'Cash to close is', false, [{ label: 'Paid by me', value: 'FROM_BORROWER' }, { label: 'Paid to me', value: 'TO_BORROWER' }]),
     select('rateLockStatus', 'Rate lock', false, Object.entries(LOCK_STATUS_LABELS).map(([value, label]) => ({ label, value }))), day('rateLockExpirationDate', 'Rate lock expires'),
+    buyerFileField('LOAN_ESTIMATE', 'The Loan Estimate itself', files, kind === 'DRAFT_EDIT' && Boolean(revision?.sourceDocumentId)),
   ];
   const figureGroups = [
     { id: 'loan', title: 'The loan', description: 'Issued date, amount, term and rate.', fieldKeys: ['issuedDate', 'loanAmount', 'termYears', 'loanType', 'noteRate', 'apr'] },
     { id: 'monthly', title: 'Monthly payment', fieldKeys: ['principalAndInterest', 'mortgageInsurance', 'monthlyPayment'] },
     { id: 'costs', title: 'Costs and cash to close', fieldKeys: ['loanCosts', 'lenderCredits', 'discountPointsPct', 'discountPoints', 'prepaidAndEscrow', 'cashToClose', 'cashToCloseDirection'] },
     { id: 'lock', title: 'Rate lock', fieldKeys: ['rateLockStatus', 'rateLockExpirationDate'] },
+    { id: 'document', title: 'The document', description: 'Keep the Loan Estimate with these figures. Nothing is read from it.', fieldKeys: ['file'] },
   ];
   const groupsFor = (which: LeFormKind) => (which === 'OFFER_ADD'
     ? figureGroups.map((group, index) => (index === 0 ? { ...group, fieldKeys: ['lenderName', ...group.fieldKeys] } : group))
@@ -118,6 +121,7 @@ function figurePatch(d: Record<string, unknown>) {
     ...(d.cashToCloseDirection ? { cashToCloseDirection: d.cashToCloseDirection } : {}),
     ...(d.rateLockStatus ? { rateLockStatus: d.rateLockStatus } : {}),
     ...(d.rateLockExpirationDate ? { rateLockExpirationDate: String(d.rateLockExpirationDate) } : {}),
+    ...(d.file ? { sourceDocumentId: String(d.file) } : {}),
   };
 }
 const FIGURE_ROWS: Array<[string, string, (v: number) => string]> = [
@@ -178,12 +182,13 @@ export async function leCommandResult(
       suggestions: [],
     };
   }
+  const files = kind === 'OFFER_ADD' || kind === 'DRAFT_EDIT' ? await buyerFileOptions(propertyId) : [];
   if (!supplied) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_LE_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { leLaunch: { kind, entityId: entityKey, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'buyer-le-input', title: offer ? `${offer.lenderName}, revision ${revision!.revisionNumber}` : 'A new lender offer', body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(kind as LeFormKind, contextVersion, revision)], suggestions: [],
+      captureRequests: [formCapture(kind as LeFormKind, contextVersion, revision, files)], suggestions: [],
     };
   }
   const parsed = parseLeAnswer(kind as LeFormKind, supplied);
@@ -193,13 +198,15 @@ export async function leCommandResult(
   }
   const d = parsed.data as Record<string, unknown>;
   const id = `${kind.toLowerCase()}-${sha(JSON.stringify(supplied)).slice(0, 12)}`;
+  const fileTitle = await buyerFileTitle(propertyId, d.file);
+  const attached = fileTitle ? [{ label: 'The Loan Estimate itself', value: fileTitle }] : [];
   let spec: ReturnType<typeof confirmation>;
   if (kind === 'OFFER_ADD') {
     spec = confirmation(id, 'Add this lender offer?', 'This adds a draft Loan Estimate. It is not part of your comparison until you confirm its figures, and nothing is sent to the lender.', 'Add the offer',
-      [{ label: 'Lender', value: String(d.lenderName) }, ...figureRows(d)]);
+      [{ label: 'Lender', value: String(d.lenderName) }, ...figureRows(d), ...attached]);
   } else if (kind === 'DRAFT_EDIT') {
     spec = confirmation(id, 'Save these figures to the draft?', 'This changes the draft only. It is not part of your comparison until you confirm each figure against the document.', 'Save to the draft',
-      [{ label: 'Lender', value: offer!.lenderName }, ...figureRows(d)]);
+      [{ label: 'Lender', value: offer!.lenderName }, ...figureRows(d), ...attached]);
   } else if (kind === 'CONFIRM') {
     const isSelected = snap.selection?.offerId === offer!.id;
     spec = confirmation(id, 'Confirm this Loan Estimate?',
@@ -221,7 +228,7 @@ export async function leCommandResult(
     status: 'NEEDS_CONFIRMATION', reasonCode: `BUYER_LE_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
     parameters: { leCommand: { kind, entityId: entityKey }, leForm: supplied, leContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'buyer-le-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: kind === 'CONFIRM' || kind === 'SELECT' ? 'CAUTION' : 'DEFAULT', actions: [] }],
-    confirmation: spec, captureRequests: [formCapture(kind as LeFormKind, contextVersion, revision, supplied)], suggestions: [],
+    confirmation: spec, captureRequests: [formCapture(kind as LeFormKind, contextVersion, revision, files, supplied)], suggestions: [],
   };
 }
 

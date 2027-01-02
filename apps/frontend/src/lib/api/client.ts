@@ -6286,9 +6286,9 @@ class APIClient {
     await this.delete(`/api/properties/${propertyId}/inspection-hub/reports/${reportId}`);
   }
 
-  async listInspectionFindings(propertyId: string, reportId: string, grouped = false): Promise<import('@/types').InspectionFinding[] | Record<string, import('@/types').InspectionFinding[]>> {
+  async listInspectionFindings(propertyId: string, reportId: string, grouped = false, surface?: 'ask'): Promise<import('@/types').InspectionFinding[] | Record<string, import('@/types').InspectionFinding[]>> {
     const res = await this.get<{ findings: import('@/types').InspectionFinding[] | Record<string, import('@/types').InspectionFinding[]> }>(
-      `/api/properties/${propertyId}/inspection-hub/reports/${reportId}/findings${grouped ? '?grouped=true' : ''}`,
+      `/api/properties/${propertyId}/inspection-hub/reports/${reportId}/findings${grouped ? '?grouped=true' : surface ? `?surface=${surface}` : ''}`,
     );
     return res.data?.findings ?? (grouped ? {} : []);
   }

@@ -10,6 +10,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerInsuranceService } from '../../buyerInsurance.service';
 import {
   INSURANCE_CAPTURE_KEYS, INSURANCE_ENTITY_TYPES, INSURANCE_MESSAGES, PROOF_LABELS, QUOTE_STATUS_LABELS, REQUIREMENT_CATEGORIES, REQUIREMENT_STATUS_LABELS, bindBlocker,
@@ -26,7 +27,7 @@ const dollars = (value: number) => `$${Math.round(value).toLocaleString('en-US')
 const isoDay = (day: string) => new Date(`${day}T12:00:00.000Z`).toISOString();
 
 interface Workspace {
-  updatedAt: string; selectedQuoteId: string | null; boundPolicyId: string | null; lenderProofStatus: string; closingProofStatus: string;
+  updatedAt: string; selectedQuoteId: string | null; boundPolicyId: string | null; lenderProofStatus: string; closingProofStatus: string; binderDocumentId?: string | null;
   quotes: Array<{ id: string; carrierName: string; status: string; annualPremiumCents: number | null; validUntil: string | null; updatedAt: string }>;
   requirements: Array<{ id: string; title: string; status: string; updatedAt: string }>;
 }
@@ -36,7 +37,7 @@ async function load(userId: string, propertyId: string): Promise<Workspace | nul
 const version = (w: Workspace | null) => sha(`buyer-insurance:${w?.updatedAt ?? 'none'}:${w?.selectedQuoteId ?? ''}:${w?.boundPolicyId ?? ''}:${w?.lenderProofStatus ?? ''}:${w?.closingProofStatus ?? ''}:`
   + `${(w?.quotes ?? []).map((q) => `${q.id}:${q.status}:${q.updatedAt}`).join('|')}:${(w?.requirements ?? []).map((r) => `${r.id}:${r.status}:${r.updatedAt}`).join('|')}`);
 
-function formCapture(kind: InsuranceFormKind, contextVersion: string, entered?: Record<string, unknown>): AskCaptureRequest {
+function formCapture(kind: InsuranceFormKind, contextVersion: string, files: BuyerFileOptions, hasProof: boolean, entered?: Record<string, unknown>): AskCaptureRequest {
   const sel = (key: string, label: string, options: Array<{ label: string; value: string }>, required = true) => ({ key, label, required, inputSchema: { type: 'SINGLE_SELECT' as const, options } });
   const money = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 100_000_000 } });
   const day = (key: string, label: string, required = false) => ({ key, label, required, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } });
@@ -52,12 +53,14 @@ function formCapture(kind: InsuranceFormKind, contextVersion: string, entered?: 
     ], seed: {} },
     QUOTE_ADD: { title: 'Record a quote', question: 'What did the insurer quote?', fields: [
       { key: 'carrierName', label: 'Insurer', required: true, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 200 } }, money('annualPremium', 'Annual premium ($)'),
-      money('deductible', 'Deductible ($)'), day('validUntilDate', 'Quote valid until'), long('exclusionsNotes', 'What it excludes'),
+      money('deductible', 'Deductible ($)'), day('validUntilDate', 'Quote valid until'), long('exclusionsNotes', 'What it excludes'), buyerFileField('INSURANCE_QUOTE', 'The quote itself', files, null),
     ], seed: {} },
     BIND: { title: 'Record that your insurance was bound', question: 'What is the policy?', fields: [
       { key: 'policyNumber', label: 'Policy number', required: true, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 160 } }, day('effectiveDate', 'Effective date', true), day('expiresDate', 'Expiration date', true),
+      buyerFileField('INSURANCE_PROOF', 'Binder or declarations page', files, hasProof),
     ], seed: {} },
-    PROOF: { title: 'Update the proof of insurance', question: 'Where does each stand?', fields: [sel('lenderProofStatus', 'Proof for your lender', proof, false), sel('closingProofStatus', 'Proof for closing', proof, false)], seed: {} },
+    PROOF: { title: 'Update the proof of insurance', question: 'What changed? Leave the rest blank.', fields: [sel('lenderProofStatus', 'Proof for your lender', proof, false), sel('closingProofStatus', 'Proof for closing', proof, false),
+      buyerFileField('INSURANCE_PROOF', 'Binder or declarations page', files, hasProof)], seed: {} },
   } as const;
   const spec = specs[kind];
   return {
@@ -110,17 +113,21 @@ export async function insuranceCommandResult(
     if (blocker) return unavailable('BUYER_INSURANCE_BIND_NOT_READY', 'It cannot be recorded as bound yet', `${blocker} Nothing has changed.`);
   }
   const formKind = kind as InsuranceFormKind;
+  const files = kind === 'QUOTE_ADD' || kind === 'BIND' || kind === 'PROOF' ? await buyerFileOptions(propertyId) : [];
+  const hasProof = Boolean(w?.binderDocumentId);
   if (!supplied) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_INSURANCE_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { insuranceLaunch: { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'buyer-insurance-input', title: 'Closing insurance', body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(formKind, contextVersion)], suggestions: [],
+      captureRequests: [formCapture(formKind, contextVersion, files, hasProof)], suggestions: [],
     };
   }
   const parsed = parseInsuranceAnswer(formKind, supplied);
   if (!parsed.success) return unavailable('BUYER_INSURANCE_INPUT_INVALID', 'Check the details', 'Fill in what the form asks for; the expiration must be after the effective date. Nothing has changed.');
   const d = parsed.data;
+  const fileTitle = await buyerFileTitle(propertyId, d.file);
+  const attached = fileTitle ? [{ label: formKind === 'QUOTE_ADD' ? 'The quote itself' : 'Binder or declarations page', value: fileTitle }] : [];
   let spec: ReturnType<typeof confirm>;
   const id = `${kind.toLowerCase()}-${sha(JSON.stringify(supplied)).slice(0, 12)}`;
   if (formKind === 'REQUIREMENT_ADD') {
@@ -136,24 +143,24 @@ export async function insuranceCommandResult(
     spec = confirm(id, 'Record this quote?', 'This saves the quote you received. It does not buy coverage or contact the insurer.', 'Record it', [
       { label: 'Insurer', value: String(d.carrierName) }, ...(d.annualPremium !== undefined ? [{ label: 'Annual premium', value: dollars(Number(d.annualPremium)) }] : []),
       ...(d.deductible !== undefined ? [{ label: 'Deductible', value: dollars(Number(d.deductible)) }] : []),
-      ...(d.validUntilDate ? [{ label: 'Valid until', value: humanDate(new Date(isoDay(String(d.validUntilDate)))) ?? String(d.validUntilDate) }] : []),
+      ...(d.validUntilDate ? [{ label: 'Valid until', value: humanDate(new Date(isoDay(String(d.validUntilDate)))) ?? String(d.validUntilDate) }] : []), ...attached,
     ]);
   } else if (formKind === 'BIND') {
     spec = confirm(id, 'Record that your insurance was bound?', 'This records that you bound this policy with your insurer, and creates the policy record on your home. Ask did not buy or bind it, and cannot cancel it.', 'Record the binding', [
       { label: 'Insurer', value: chosen!.carrierName }, { label: 'Policy number', value: String(d.policyNumber) },
-      { label: 'In effect', value: `${humanDate(new Date(isoDay(String(d.effectiveDate))))} to ${humanDate(new Date(isoDay(String(d.expiresDate))))}` },
+      { label: 'In effect', value: `${humanDate(new Date(isoDay(String(d.effectiveDate))))} to ${humanDate(new Date(isoDay(String(d.expiresDate))))}` }, ...attached,
     ]);
   } else {
-    spec = confirm(id, 'Update the proof of insurance?', 'This records whether proof has been delivered. It sends nothing to anyone.', 'Record it', [
+    spec = confirm(id, 'Update the proof of insurance?', 'This updates your own record of the proof. It sends nothing to anyone.', 'Record it', [
       ...(d.lenderProofStatus ? [{ label: 'Proof for your lender', value: `${PROOF_LABELS[w?.lenderProofStatus ?? 'PENDING'] ?? w?.lenderProofStatus} → ${PROOF_LABELS[String(d.lenderProofStatus)]}` }] : []),
-      ...(d.closingProofStatus ? [{ label: 'Proof for closing', value: `${PROOF_LABELS[w?.closingProofStatus ?? 'PENDING'] ?? w?.closingProofStatus} → ${PROOF_LABELS[String(d.closingProofStatus)]}` }] : []),
+      ...(d.closingProofStatus ? [{ label: 'Proof for closing', value: `${PROOF_LABELS[w?.closingProofStatus ?? 'PENDING'] ?? w?.closingProofStatus} → ${PROOF_LABELS[String(d.closingProofStatus)]}` }] : []), ...attached,
     ]);
   }
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: `BUYER_INSURANCE_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
     parameters: { insuranceCommand: { kind, entityId: launch.entityId }, insuranceForm: supplied, insuranceContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'buyer-insurance-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
-    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, supplied)], suggestions: [],
+    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, files, hasProof, supplied)], suggestions: [],
   };
 }
 
@@ -202,18 +209,20 @@ async function confirmInsurance(ctx: ConfirmCapabilityContext): Promise<ConfirmC
           carrierName: d.carrierName,
           ...(d.annualPremium !== undefined ? { annualPremiumCents: Math.round(Number(d.annualPremium) * 100) } : {}),
           ...(d.deductible !== undefined ? { deductibleCents: Math.round(Number(d.deductible) * 100) } : {}),
-          ...(d.validUntilDate ? { validUntil: isoDay(String(d.validUntilDate)) } : {}), ...(d.exclusionsNotes ? { exclusionsNotes: d.exclusionsNotes } : {}),
+          ...(d.validUntilDate ? { validUntil: isoDay(String(d.validUntilDate)) } : {}), ...(d.exclusionsNotes ? { exclusionsNotes: d.exclusionsNotes } : {}), ...(d.file ? { sourceDocumentId: d.file } : {}),
         } as never);
         title = 'Quote recorded';
       } else if (kind === 'BIND') {
         const chosen = w?.quotes.find((x) => x.id === w.selectedQuoteId && x.status === 'SELECTED') ?? null;
         const blocker = bindBlocker({ selectedQuoteId: w?.selectedQuoteId ?? null, boundPolicyId: w?.boundPolicyId ?? null }, chosen, new Date());
         if (blocker || !chosen) throw stale(blocker ?? 'Choose the quote you bound first.');
+        // First, so the binding links it to the policy it creates; attaching it alone changes nothing else if the binding is then refused.
+        if (d.file) await BuyerInsuranceService.update(userId, propertyId, { binderDocumentId: d.file } as never);
         await BuyerInsuranceService.bind(userId, propertyId, { quoteId: chosen.id, policyNumber: String(d.policyNumber), effectiveAt: isoDay(String(d.effectiveDate)), expiresAt: isoDay(String(d.expiresDate)) } as never);
         title = 'Binding recorded';
       } else {
         await BuyerInsuranceService.update(userId, propertyId, {
-          ...(d.lenderProofStatus ? { lenderProofStatus: d.lenderProofStatus } : {}), ...(d.closingProofStatus ? { closingProofStatus: d.closingProofStatus } : {}),
+          ...(d.lenderProofStatus ? { lenderProofStatus: d.lenderProofStatus } : {}), ...(d.closingProofStatus ? { closingProofStatus: d.closingProofStatus } : {}), ...(d.file ? { binderDocumentId: d.file } : {}),
         } as never);
         title = 'Proof updated';
       }

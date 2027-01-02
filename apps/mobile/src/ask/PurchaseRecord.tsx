@@ -145,8 +145,7 @@ export function PurchaseTaskDetail({ state, home, item, disabled, ask }: {
   );
 }
 
-/** `null` value: the person is not the owner, who alone sees what the inspector wrote. */
-export type FindingRead = { finding: InspectionFindingRecord | null };
+export type FindingRead = { finding: InspectionFindingRecord };
 export const useFinding = (home: string | null, item: GroupedListItem | null) =>
   useRecord<FindingRead>(home && item?.parentId ? `${home}:${item.parentId}:${item.id}` : null, signal => api.ask.inspectionFinding(home!, item!.parentId!, item!.id, signal));
 
@@ -156,21 +155,29 @@ export function findingAllows(actionId: string, finding: InspectionFindingRecord
   return !['DISMISSED', 'RESOLVED'].includes(finding.status);
 }
 
+/** Everyone in the home sees what it is, how serious it is and what was decided; the inspector's words and the costs are the owner's. */
 export function FindingDetail({ state }: { state: Read<FindingRead> }) {
   const theme = useTheme();
   if (state.kind !== 'loaded') return <NotHere state={state} what="finding" gone="This finding, or its report, is no longer in your records." />;
   const { finding } = state.value;
-  if (!finding) return <Text style={[styles.small, { color: theme.muted }]}>What the inspector wrote is available to the property owner.</Text>;
+  const mine = finding.private === false;
   const { estimatedCostCentsLow: low, estimatedCostCentsHigh: high } = finding;
+  const where = [said(finding.homeSystem), finding.subsystem, mine ? finding.location : null].filter(Boolean).join(', ');
   return (
     <View style={styles.stack}>
-      <Said title="What the inspector found" text={finding.inspectorDescription} />
-      <Said title="What they recommend" text={finding.inspectorRecommendation} />
-      <Said title="In plain words" text={finding.aiInterpretation} />
+      {mine ? (
+        <>
+          <Said title="What the inspector found" text={finding.inspectorDescription} />
+          <Said title="What they recommend" text={finding.inspectorRecommendation} />
+          <Said title="In plain words" text={finding.aiInterpretation} />
+        </>
+      ) : null}
       <Facts facts={[
-        ['Where', [said(finding.homeSystem), finding.location].filter(Boolean).join(', ')], ['How serious', said(finding.severity)], ['Condition', finding.conditionRating ? said(finding.conditionRating) : null],
-        ['Status', said(finding.status)], ['Estimated cost', low && high && low !== high ? `${dollars(low)} to ${dollars(high)}` : low || high ? dollars((low || high)!) : null],
+        ['Where', where], ['How serious', said(finding.severity)], ['Condition', finding.conditionRating ? said(finding.conditionRating) : null],
+        ['Status', said(finding.status)], ['Decision', finding.workDisposition && finding.workDisposition !== 'PENDING_REVIEW' ? said(finding.workDisposition) : 'Not decided yet'],
+        ['Estimated cost', !mine ? null : low && high && low !== high ? `${dollars(low)} to ${dollars(high)}` : low || high ? dollars((low || high)!) : null],
       ]} />
+      {mine ? null : <Text style={[styles.small, { color: theme.muted }]}>The inspector’s note and cost estimates are only shown to the property owner.</Text>}
     </View>
   );
 }

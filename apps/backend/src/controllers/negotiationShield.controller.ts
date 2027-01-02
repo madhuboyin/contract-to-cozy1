@@ -1,3 +1,4 @@
+import { findingFor, readsFindingText } from '../services/inspectionFindingVisibility';
 import { reportToExactStep } from '../services/guidanceEngine/exactStepReporting';
 import { NextFunction, Response } from 'express';
 import { CustomRequest } from '../types';
@@ -128,7 +129,9 @@ export async function getNegotiationShieldCaseDetail(
 ) {
   try {
     const { userId } = requireUser(req);
-    const detail = await service.getCaseDetail(req.params.propertyId, req.params.caseId);
+    const found = await service.getCaseDetail(req.params.propertyId, req.params.caseId);
+    const full = readsFindingText(req.householdRole);
+    const detail = { ...found, buyerFindings: found.buyerFindings.map((finding) => findingFor(finding, full)) };
     const pricingAssessment = detail.latestAnalysis?.pricingAssessment;
     const generatedContextVersion = pricingAssessment && typeof pricingAssessment === 'object'
       ? String((pricingAssessment as Record<string, unknown>)._propertyContextVersion ?? '') || null

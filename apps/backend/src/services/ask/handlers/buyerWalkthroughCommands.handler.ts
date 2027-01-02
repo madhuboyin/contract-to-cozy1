@@ -11,6 +11,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerWalkthroughService } from '../../buyerWalkthrough.service';
 import {
   ISSUE_CATEGORIES, ISSUE_STATUS_LABELS, OBSERVATION_CATEGORIES, OBSERVATION_STATUS_LABELS, ROUTED_ROLES, WALKTHROUGH_CAPTURE_KEYS, WALKTHROUGH_ENTITY_TYPES, WALKTHROUGH_MESSAGES,
@@ -26,8 +27,8 @@ const stale = (message: string, code = 'ASK_CONFIRMATION_NOT_ACTIVE') => Object.
 const label = (pairs: ReadonlyArray<readonly [string, string]>, value: string) => pairs.find(([key]) => key === value)?.[1] ?? value;
 const options = (pairs: ReadonlyArray<readonly [string, string]>) => pairs.map(([value, text]) => ({ label: text, value }));
 
-interface Obs { id: string; area: string; category: string; status: string; notes: string | null; updatedAt: string }
-interface Iss { id: string; title: string; category: string; status: string; blocking: boolean; sourceObservationId: string | null; routedToRole: string | null; updatedAt: string }
+interface Obs { id: string; area: string; category: string; status: string; notes: string | null; evidenceDocumentId?: string | null; updatedAt: string }
+interface Iss { id: string; title: string; category: string; status: string; blocking: boolean; sourceObservationId: string | null; routedToRole: string | null; evidenceDocumentId?: string | null; updatedAt: string }
 interface Workspace { completedAt: string | null; scheduledAt: string | null; accessConfirmedAt: string | null; utilitiesConfirmedAt: string | null; updatedAt: string; observations: Obs[]; issues: Iss[] }
 
 async function loadWorkspace(userId: string, propertyId: string): Promise<Workspace | null> {
@@ -36,10 +37,11 @@ async function loadWorkspace(userId: string, propertyId: string): Promise<Worksp
 }
 const wsVersion = (w: Workspace | null) => sha(`walkthrough:${w?.updatedAt ?? 'none'}:${w?.completedAt ?? ''}:${(w?.observations ?? []).map((o) => `${o.id}:${o.status}:${o.updatedAt}`).join('|')}:${(w?.issues ?? []).map((i) => `${i.id}:${i.status}:${i.updatedAt}`).join('|')}`);
 
-function formCapture(kind: WalkthroughFormKind, contextVersion: string, w: Workspace | null, entered?: Record<string, unknown>): AskCaptureRequest {
+function formCapture(kind: WalkthroughFormKind, contextVersion: string, files: BuyerFileOptions, hasPhoto: boolean, entered?: Record<string, unknown>): AskCaptureRequest {
   const sel = (key: string, labelText: string, pairs: ReadonlyArray<readonly [string, string]>, required = true) => ({ key, label: labelText, required, inputSchema: { type: 'SINGLE_SELECT' as const, options: options(pairs) } });
   const text = (key: string, labelText: string, max: number, required = true) => ({ key, label: labelText, required, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: max } });
   const long = (key: string, labelText: string) => ({ key, label: labelText, required: false, inputSchema: { type: 'LONG_TEXT' as const, maxLength: 2000 } });
+  const photo = buyerFileField('WALKTHROUGH_PHOTO', 'Photo', files, hasPhoto);
   const yn = [['YES', 'Yes'], ['NO', 'No']] as const;
   const specs = {
     WORKSPACE: { title: 'Update your final walkthrough plan', question: 'What changed?', fields: [
@@ -48,22 +50,21 @@ function formCapture(kind: WalkthroughFormKind, contextVersion: string, w: Works
     ] },
     OBSERVATION_ADD: { title: 'Record an observation', question: 'What did you look at?', fields: [
       text('area', 'Where (room or area)', 160), sel('category', 'What kind of check', OBSERVATION_CATEGORIES),
-      sel('status', 'What you found', [['NOT_REVIEWED', 'Not reviewed yet'], ['ACCEPTABLE', 'Looks fine'], ['ISSUE', 'A problem'], ['NOT_APPLICABLE', 'Not applicable']]), long('notes', 'Notes'),
+      sel('status', 'What you found', [['NOT_REVIEWED', 'Not reviewed yet'], ['ACCEPTABLE', 'Looks fine'], ['ISSUE', 'A problem'], ['NOT_APPLICABLE', 'Not applicable']]), long('notes', 'Notes'), photo,
     ] },
     OBSERVATION_REVIEW: { title: 'What did you find?', question: 'Record the result for this check.', fields: [
-      sel('status', 'Result', [['ACCEPTABLE', 'Looks fine'], ['ISSUE', 'A problem'], ['NOT_APPLICABLE', 'Not applicable']]), long('notes', 'Notes'),
+      sel('status', 'Result', [['ACCEPTABLE', 'Looks fine'], ['ISSUE', 'A problem'], ['NOT_APPLICABLE', 'Not applicable']]), long('notes', 'Notes'), photo,
     ] },
     ISSUE_ADD: { title: 'Record the issue', question: 'What is the problem?', fields: [
-      sel('category', 'Kind of problem', ISSUE_CATEGORIES), text('title', 'In a few words', 200), long('notes', 'Details'), sel('blocking', 'Is it serious enough to hold up closing', yn),
+      sel('category', 'Kind of problem', ISSUE_CATEGORIES), text('title', 'In a few words', 200), long('notes', 'Details'), sel('blocking', 'Is it serious enough to hold up closing', yn), photo,
     ] },
     ISSUE_UPDATE: { title: 'What is being done about it?', question: 'Choose where it stands.', fields: [
       sel('status', 'Where it stands', [['ROUTED_TO_PROFESSIONAL', 'Sent to a professional'], ['RESOLVED', 'Resolved'], ['ACCEPTED_AS_IS', 'Accepted as is']]),
-      sel('routedToRole', 'If sent on, to whom', ROUTED_ROLES, false), long('notes', 'Notes'),
+      sel('routedToRole', 'If sent on, to whom', ROUTED_ROLES, false), long('notes', 'Notes'), photo,
     ] },
   } as const;
   const spec = specs[kind];
   const seed = kind === 'ISSUE_ADD' ? { blocking: 'NO' } : kind === 'OBSERVATION_ADD' ? { status: 'NOT_REVIEWED' } : {};
-  void w;
   return {
     requirementId: `buyer-walkthrough-${kind.toLowerCase().replace(/_/g, '-')}-inputs`, captureKey: WALKTHROUGH_CAPTURE_KEYS[kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: spec.title, question: spec.question, helpText: 'Nothing is saved until you confirm. Ask does not tell you whether to close; your professionals do.',
@@ -118,17 +119,21 @@ export async function walkthroughCommandResult(
     if (!issueKinds(iss).includes('ISSUE_UPDATE')) return unavailable('BUYER_WALKTHROUGH_ISSUE_SETTLED', 'That issue is already settled', 'Nothing has changed.');
   }
   const formKind = kind as WalkthroughFormKind;
+  const files = kind === 'WORKSPACE' ? [] : await buyerFileOptions(propertyId);
+  // A new issue starts without one; its observation keeps its own.
+  const hasPhoto = Boolean(kind === 'ISSUE_UPDATE' ? iss?.evidenceDocumentId : kind === 'OBSERVATION_REVIEW' ? obs?.evidenceDocumentId : null);
   if (!supplied) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_WALKTHROUGH_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { walkthroughLaunch: { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'buyer-walkthrough-input', title: 'Your final walkthrough', body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(formKind, contextVersion, w)], suggestions: [],
+      captureRequests: [formCapture(formKind, contextVersion, files, hasPhoto)], suggestions: [],
     };
   }
   const parsed = parseWalkthroughAnswer(formKind, supplied);
   if (!parsed.success) return unavailable('BUYER_WALKTHROUGH_INPUT_INVALID', 'Check the details', parsed.error.issues[0]?.message?.startsWith('Choose who') ? 'Choose who is receiving the issue. Nothing has changed.' : 'Fill in what the form asks for. Nothing has changed.');
   const d = parsed.data as Record<string, string | undefined>;
+  const photoTitle = await buyerFileTitle(propertyId, d.file);
   const spec = (() => {
     switch (formKind) {
       case 'WORKSPACE': return {
@@ -157,13 +162,14 @@ export async function walkthroughCommandResult(
       };
     }
   })();
+  if (photoTitle) spec.fields.push({ label: 'Photo', value: photoTitle });
   if (formKind === 'WORKSPACE' && spec.fields.length === 0) return unavailable('BUYER_WALKTHROUGH_NOTHING_TO_CHANGE', 'Nothing to change', 'Fill in at least one thing. Nothing has changed.');
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: `BUYER_WALKTHROUGH_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
     parameters: { walkthroughCommand: { kind, entityId: launch.entityId }, walkthroughForm: supplied, walkthroughContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'buyer-walkthrough-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: confirmation(`${kind.toLowerCase()}-${sha(JSON.stringify(supplied)).slice(0, 12)}`, spec),
-    captureRequests: [formCapture(formKind, contextVersion, w, supplied)], suggestions: [],
+    captureRequests: [formCapture(formKind, contextVersion, files, hasPhoto, supplied)], suggestions: [],
   };
 }
 
@@ -197,6 +203,7 @@ async function confirmWalkthrough(ctx: ConfirmCapabilityContext): Promise<Confir
       const parsed = parseWalkthroughAnswer(kind as WalkthroughFormKind, parameters.walkthroughForm);
       if (!parsed.success) throw stale('The details to save are invalid.');
       const d = parsed.data as Record<string, string | undefined>;
+      const photo = d.file ? { evidenceDocumentId: d.file } : {};
       if (kind === 'WORKSPACE') {
         await BuyerWalkthroughService.update(userId, propertyId, {
           ...(d.scheduledDate ? { scheduledAt: new Date(String(d.scheduledDate)).toISOString() } : {}),
@@ -205,24 +212,24 @@ async function confirmWalkthrough(ctx: ConfirmCapabilityContext): Promise<Confir
         } as never);
         title = 'Walkthrough plan saved';
       } else if (kind === 'OBSERVATION_ADD') {
-        await BuyerWalkthroughService.createObservation(userId, propertyId, { area: d.area, category: d.category, status: d.status, ...(d.notes ? { notes: d.notes } : {}) } as never);
+        await BuyerWalkthroughService.createObservation(userId, propertyId, { area: d.area, category: d.category, status: d.status, ...(d.notes ? { notes: d.notes } : {}), ...photo } as never);
         title = 'Observation recorded';
       } else if (kind === 'OBSERVATION_REVIEW') {
         if (!entityId || !w?.observations.some((o) => o.id === entityId)) throw stale('That observation is no longer available.');
-        await BuyerWalkthroughService.updateObservation(userId, propertyId, entityId, { status: d.status, ...(d.notes ? { notes: d.notes } : {}) } as never);
+        await BuyerWalkthroughService.updateObservation(userId, propertyId, entityId, { status: d.status, ...(d.notes ? { notes: d.notes } : {}), ...photo } as never);
         title = 'Result recorded';
       } else if (kind === 'ISSUE_ADD') {
         const obs = w?.observations.find((o) => o.id === entityId);
         if (!obs || obs.status !== 'ISSUE' || w!.issues.some((i) => i.sourceObservationId === obs.id)) throw stale('An issue is no longer needed for that observation.');
         await BuyerWalkthroughService.createIssue(userId, propertyId, {
-          sourceObservationId: obs.id, category: d.category, title: d.title, blocking: d.blocking === 'YES', ...(d.notes ? { notes: d.notes } : {}),
+          sourceObservationId: obs.id, category: d.category, title: d.title, blocking: d.blocking === 'YES', ...(d.notes ? { notes: d.notes } : {}), ...photo,
         } as never);
         title = 'Issue recorded';
       } else {
         const issue = w?.issues.find((i) => i.id === entityId);
         if (!issue || issue.status !== 'OPEN') throw stale('That issue is already settled.');
         await BuyerWalkthroughService.updateIssue(userId, propertyId, issue.id, {
-          status: d.status, ...(d.routedToRole ? { routedToRole: d.routedToRole } : {}), ...(d.notes ? { notes: d.notes } : {}),
+          status: d.status, ...(d.routedToRole ? { routedToRole: d.routedToRole } : {}), ...(d.notes ? { notes: d.notes } : {}), ...photo,
         } as never);
         title = 'Issue updated';
       }

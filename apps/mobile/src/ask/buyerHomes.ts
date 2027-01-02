@@ -54,17 +54,25 @@ export const HOME_FIELDS: readonly HomeField[] = [
   { key: 'oneTimeWorkEstimateCents', label: 'One-time work ($)', kind: 'dollars', group: 'COSTS', note: 'Repairs or updates you expect to pay for.' },
   { key: 'downPaymentPercent', label: 'Down payment (%)', kind: 'percent', group: 'FINANCING', max: 100 },
   { key: 'mortgageRatePercent', label: 'Mortgage rate (%)', kind: 'percent', group: 'FINANCING', max: 30 },
-  { key: 'mortgageTermMonths', label: 'Loan term (years)', kind: 'years', group: 'FINANCING', min: 1, max: 50 },
+  { key: 'mortgageTermMonths', label: 'Loan term', kind: 'years', group: 'FINANCING', min: 1, max: 50 },
   { key: 'closingCostPercent', label: 'Closing costs (%)', kind: 'percent', group: 'FINANCING', max: 30, note: 'As a share of the price.' },
   { key: 'livingAreaSqFt', label: 'Size (sq ft)', kind: 'whole', group: 'LISTING', min: 1, max: 200_000 },
   { key: 'yearBuilt', label: 'Year built', kind: 'whole', group: 'LISTING', min: 1600, max: 2200 },
-  { key: 'listingUrl', label: 'Listing link', kind: 'text', group: 'LISTING', note: 'Starts with http:// or https://' },
+  { key: 'listingUrl', label: 'Listing link', kind: 'text', group: 'LISTING', note: 'The web address of the listing.' },
   { key: 'notes', label: 'Notes', kind: 'text', group: 'NOTES' },
 ];
 export const HOME_GROUPS: ReadonlyArray<{ id: HomeGroup; title: string }> = [
   { id: 'HOME', title: 'The home' }, { id: 'COSTS', title: 'Costs you know or expect' }, { id: 'FINANCING', title: 'Your loan for this home' },
   { id: 'LISTING', title: 'More about it' }, { id: 'NOTES', title: 'Notes' },
 ];
+
+/** A loan's length as its form holds it: "30", or "7y 6m". */
+export const termText = (years: number | string, months: number | string) => (Number(months) ? `${years || 0}y ${months}m` : String(years));
+/** A web address as people copy or type one, with https:// put in front when it was left off; null when it is not one. */
+export function webLink(raw: string): string | null {
+  const text = /^[a-z][a-z\d+.-]*:/i.test(raw) && !/^[^/:]+\.[^/:]+:\d/.test(raw) ? raw : `https://${raw}`;
+  return /^https?:\/\/(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,}(?::\d{1,5})?(?:[/?#]\S*)?$/i.test(text) ? text : null;
+}
 
 const limitOf = (key: HomeKey) => (key === 'notes' ? 2000 : key === 'label' ? 120 : 300);
 
@@ -75,7 +83,7 @@ export function homeValues(home: ConsideredHome | null): HomeValues {
     const value = home?.[key];
     if (value === null || value === undefined || value === '') out[key] = '';
     else if (kind === 'dollars') out[key] = Number(value) % 100 ? (Number(value) / 100).toFixed(2) : String(Number(value) / 100);
-    else out[key] = String(kind === 'years' ? Number(value) / 12 : value);
+    else out[key] = kind === 'years' ? termText(Math.floor(Number(value) / 12), Number(value) % 12) : String(value);
   }
   return out;
 }
@@ -97,11 +105,15 @@ export function readHome(values: HomeValues): { body: HomeBody; problems: Partia
     if (!raw) { body[key] = null; continue; }
     if (kind === 'text') {
       if (raw.length > limitOf(key)) problems[key] = `Use at most ${limitOf(key)} characters.`;
-      else if (key === 'listingUrl' && !/^https?:\/\//i.test(raw)) problems[key] = 'Start the link with http:// or https://.';
-      else body[key] = raw;
+      else if (key === 'listingUrl') {
+        const link = webLink(raw);
+        if (link) body[key] = link; else problems[key] = 'Enter the whole web address, such as https://example.com/listing.';
+      } else body[key] = raw;
       continue;
     }
-    const digits = plainNumber(raw, kind);
+    const term = kind === 'years' ? /^(\d{1,3})y (\d{1,2})m$/.exec(raw) : null;
+    if (term && Number(term[2]) > 11) { problems[key] = 'Months go from 0 to 11.'; continue; }
+    const digits = term ? String(Number(term[1]) + Number(term[2]) / 12) : plainNumber(raw, kind);
     const value = Number(digits ?? NaN);
     const min = field.min ?? 0;
     const max = field.max ?? MOST_DOLLARS;
@@ -109,7 +121,7 @@ export function readHome(values: HomeValues): { body: HomeBody; problems: Partia
     else if (value < min) problems[key] = `${name} must be at least ${min}.`;
     else if (value > max) problems[key] = `${name} must be at most ${max.toLocaleString('en-US')}.`;
     else if (kind === 'whole' && !Number.isInteger(value)) problems[key] = `${name} must be a whole number.`;
-    else if (kind === 'years' && !Number.isInteger(value * 12)) problems[key] = 'Enter whole years or months, such as 30 or 7.5.';
+    else if (kind === 'years' && Math.abs(value * 12 - Math.round(value * 12)) > 1e-6) problems[key] = 'Enter whole years and months.';
     else body[key] = kind === 'dollars' ? Math.round(value * 100) : kind === 'years' ? Math.round(value * 12) : value;
   }
   if (!body.label && !problems.label) {
@@ -140,7 +152,30 @@ export function homeLine(home: ConsideredHome): string {
   return [price, typeof home.bedrooms === 'number' ? `${home.bedrooms} bed` : null, typeof home.bathrooms === 'number' ? `${home.bathrooms} bath` : null, typeof home.livingAreaSqFt === 'number' ? `${home.livingAreaSqFt.toLocaleString('en-US')} sq ft` : null, place].filter(Boolean).join(' · ');
 }
 
-const dollars = (cents: number) => '$' + Math.round(cents / 100).toLocaleString('en-US');
+/**
+ * What the home would cost with what is in the form now, before it is saved. The server's own sums (candidateComparison.ts buyerCostBreakdown), checked against it by the shared cases in
+ * homeCostCases.json: nothing missing is filled in, and HOA and utilities are named but don't hold up the total.
+ */
+export function costSoFar(home: HomeBody | Partial<ConsideredHome>): HomeCost {
+  const number = (key: HomeKey) => { const value = home[key]; return typeof value === 'number' && Number.isFinite(value) ? value : null; };
+  const [price, down, closing, rate, term, tax, insurance, hoa, utilities] = (['listPriceCents', 'downPaymentPercent', 'closingCostPercent', 'mortgageRatePercent', 'mortgageTermMonths', 'annualPropertyTaxCents',
+    'annualInsuranceCents', 'hoaMonthlyCents', 'monthlyUtilitiesCents'] as const).map(number);
+  const missing = new Set<string>();
+  const need = (key: HomeKey, value: number | null) => { if (value === null) missing.add(key); };
+  need('downPaymentPercent', down); need('closingCostPercent', closing); need('listPriceCents', price); need('mortgageRatePercent', rate); need('mortgageTermMonths', term);
+  need('annualPropertyTaxCents', tax); need('annualInsuranceCents', insurance); need('hoaMonthlyCents', hoa); need('monthlyUtilitiesCents', utilities);
+  const cash = price === null || down === null || closing === null ? null : Math.round((price * down) / 100) + Math.round((price * closing) / 100);
+  let monthly: number | null = null;
+  if (price !== null && down !== null && rate !== null && term !== null && term >= 1 && tax !== null && insurance !== null) {
+    const loan = (price * (1 - down / 100)) / 100;
+    const r = rate / 100 / 12;
+    const payment = r === 0 ? loan / term : (loan * r) / (1 - Math.pow(1 + r, -term));
+    monthly = Math.round(payment * 100) + Math.round(tax / 12) + Math.round(insurance / 12) + Math.round(hoa ?? 0) + Math.round(utilities ?? 0);
+  }
+  return { cashToCloseCents: cash, monthlyCents: monthly, missing: [...missing] };
+}
+
+export const dollars = (cents: number) => '$' + Math.round(cents / 100).toLocaleString('en-US');
 /** "$92,000 to close · $3,140 a month", or what is still needed for it. */
 export function costLine(cost: HomeCost): string {
   const known = [cost.cashToCloseCents === null ? null : `${dollars(cost.cashToCloseCents)} to close`, cost.monthlyCents === null ? null : `${dollars(cost.monthlyCents)} a month`].filter(Boolean).join(' · ');

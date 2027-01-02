@@ -2,6 +2,7 @@
 // validation, mirroring BuyerInsuranceService. Ask records what the buyer did with their insurer; it does not buy, bind or cancel coverage, and
 // recording a binding creates the policy record only after the buyer confirms they bound it.
 import { z } from 'zod';
+import { buyerFile } from './buyerFiles';
 
 export const INSURANCE_ENTITY_TYPES = { QUOTE: 'BUYER_INSURANCE_QUOTE', REQUIREMENT: 'BUYER_INSURANCE_REQUIREMENT' } as const;
 export const INSURANCE_MESSAGES = {
@@ -50,10 +51,10 @@ export const INSURANCE_SCHEMAS = {
     category: z.enum(REQUIREMENT_CATEGORIES.map((c) => c[0]) as [string, ...string[]]), title: z.string().trim().min(1).max(200), notes: text, dueDate: date, blocking: z.enum(['YES', 'NO']),
   }).strict(),
   REQUIREMENT_UPDATE: z.object({ status: z.enum(['OPEN', 'SUBMITTED', 'RESOLVED', 'WAIVED']), notes: text }).strict(),
-  QUOTE_ADD: z.object({ carrierName: z.string().trim().min(1).max(200), annualPremium: money, deductible: money, validUntilDate: date, exclusionsNotes: text }).strict(),
-  BIND: z.object({ policyNumber: z.string().trim().min(1).max(160), effectiveDate: requiredDate, expiresDate: requiredDate })
+  QUOTE_ADD: z.object({ carrierName: z.string().trim().min(1).max(200), annualPremium: money, deductible: money, validUntilDate: date, exclusionsNotes: text, file: buyerFile }).strict(),
+  BIND: z.object({ policyNumber: z.string().trim().min(1).max(160), effectiveDate: requiredDate, expiresDate: requiredDate, file: buyerFile })
     .strict().refine((v) => v.expiresDate > v.effectiveDate, { message: 'Policy expiration must be after its effective date.' }),
-  PROOF: z.object({ lenderProofStatus: proof, closingProofStatus: proof }).strict().refine((v) => v.lenderProofStatus !== undefined || v.closingProofStatus !== undefined, { message: 'Choose at least one.' }),
+  PROOF: z.object({ lenderProofStatus: proof, closingProofStatus: proof, file: buyerFile }).strict().refine((v) => v.lenderProofStatus !== undefined || v.closingProofStatus !== undefined || v.file !== undefined, { message: 'Choose at least one.' }),
 } as const;
 export const parseInsuranceAnswer = (kind: InsuranceFormKind, answer: unknown) =>
   (INSURANCE_SCHEMAS[kind] as z.ZodType<Record<string, string | number | undefined>>).safeParse(answer);

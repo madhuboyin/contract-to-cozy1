@@ -2,16 +2,20 @@
 // title or escrow contact. Pure: declared messages, action ids, forms and validation, mirroring the service schemas. Ask records what the buyer tells
 // it; it never schedules an inspector, contacts a title company or accepts bank details.
 import { z } from 'zod';
+import { buyerFile } from './buyerFiles';
 
 export const SETUP_MESSAGES = {
   PATH_SET: 'Set how I am paying for this purchase.',
   INSPECTION_PLAN: 'Update my inspection plan.',
   TITLE_CONTACT: 'Update my title or escrow contact.',
+  TITLE_FILES: 'Attach my title report, survey or HOA records.',
+  SIGNED_PAPERS: 'Attach my signed closing papers.',
 } as const;
 export type SetupKind = keyof typeof SETUP_MESSAGES;
-export const SETUP_ACTION_IDS = { PATH_SET: 'buyer-setup-path', INSPECTION_PLAN: 'buyer-setup-inspection', TITLE_CONTACT: 'buyer-setup-title-contact' } as const;
+export const SETUP_ACTION_IDS = { PATH_SET: 'buyer-setup-path', INSPECTION_PLAN: 'buyer-setup-inspection', TITLE_CONTACT: 'buyer-setup-title-contact', TITLE_FILES: 'buyer-setup-title-files', SIGNED_PAPERS: 'buyer-setup-signed-papers' } as const;
 export const SETUP_CAPTURE_KEYS: Record<SetupKind, string> = {
   PATH_SET: 'BUYER_SETUP_PATH_SET', INSPECTION_PLAN: 'BUYER_SETUP_INSPECTION_PLAN', TITLE_CONTACT: 'BUYER_SETUP_TITLE_CONTACT',
+  TITLE_FILES: 'BUYER_SETUP_TITLE_FILES', SIGNED_PAPERS: 'BUYER_SETUP_SIGNED_PAPERS',
 };
 export const setupKindFromMessage = (message: string): SetupKind | null =>
   ((Object.entries(SETUP_MESSAGES) as Array<[SetupKind, string]>).find(([, value]) => value === message)?.[0]) ?? null;
@@ -43,6 +47,8 @@ export const SETUP_SCHEMAS = {
     role: z.enum(['ATTORNEY', 'TITLE_ESCROW']), name: z.string().trim().min(1).max(200), company: text(200),
     email: z.preprocess(blank, z.string().trim().email().max(320).optional()), phone: text(40), notes: text(2000),
   }).strict().refine((v) => !v.notes || !looksLikeBankDetails(v.notes), { message: 'Do not enter account or routing numbers.' }),
+  TITLE_FILES: z.object({ titleReport: buyerFile, survey: buyerFile, association: buyerFile }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Choose at least one file.' }),
+  SIGNED_PAPERS: z.object({ file: buyerFile }).strict().refine((v) => v.file !== undefined, { message: 'Choose the file.' }),
 } as const;
 export const parseSetupAnswer = (kind: SetupKind, answer: unknown) =>
   (SETUP_SCHEMAS[kind] as z.ZodType<Record<string, unknown>>).safeParse(answer);
