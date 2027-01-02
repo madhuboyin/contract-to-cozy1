@@ -51,7 +51,7 @@ test('explicit close contract requires a literal confirmation and a non-future t
 test('professional close reuses appointment context and atomically reveals recent-owner state', () => {
   assert.match(service, /buyerTitleEscrowWorkspace\.findUnique/);
   assert.match(service, /CLOSING_DAY_APPOINTMENT_INCOMPLETE/);
-  assert.match(service, /BUYER_STAGES_BEFORE_CLOSE as readonly string\[\]\)\.includes\(checklist\.stage\)/);
+  assert.match(acquisitionService, /stage: \{ in: \[\.\.\.BUYER_STAGES_BEFORE_CLOSE\] \}/);
   assert.match(service, /BuyerAcquisitionService\.applyConfirmedClose/);
   assert.match(acquisitionService, /stage: 'CLOSED', ownershipStartedAt: closedAt/);
   assert.match(acquisitionService, /ownershipState: 'RECENT_OWNER'/);

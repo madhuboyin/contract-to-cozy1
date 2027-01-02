@@ -111,6 +111,8 @@ test('a purchase still in due diligence can be recorded as closed; one already o
   BuyerAcquisitionService.ensureClosingRepairHandoff = async () => {};
   const any = new Proxy({}, { get: (_, method) => async () => (method === 'count' ? 0 : method === 'findMany' ? [] : { ...workspace, id: 'x' }) });
   const tx = new Proxy({ $queryRaw: async () => [{ status: 'ACTIVE' }],
+    // What the close rests on is read under the lock (FRD 1.707).
+    buyerTitleEscrowWorkspace: prisma.buyerTitleEscrowWorkspace, buyerJourneyContact: prisma.buyerJourneyContact,
     homeBuyerChecklist: { updateMany: async (q) => { claims.push(q); return { count: q.where.stage.in.includes(stage) ? 1 : 0 }; }, findUniqueOrThrow: async () => ({ id: 'c1', planStartDate: new Date(), targetCloseDate: null, moveInDate: null, ownershipStartedAt: new Date() }) } },
   { get: (own, model) => own[model] ?? any });
   prisma.$transaction = async (work) => work(tx);
@@ -122,5 +124,5 @@ test('a purchase still in due diligence can be recorded as closed; one already o
   assert.deepEqual([claims[0].where.status, claims[0].where.ownershipStartedAt], ['ACTIVE', null], 'a paused, cancelled or owned home is still refused');
   stage = 'HANDED_OFF';
   await assert.rejects(close, (e) => e.code === 'BUYER_CLOSE_TRANSITION_UNAVAILABLE');
-  assert.equal(claims.length, 1);
+  assert.equal(claims.length, 2, 'refused by the claim itself, which undoes the rest');
 });

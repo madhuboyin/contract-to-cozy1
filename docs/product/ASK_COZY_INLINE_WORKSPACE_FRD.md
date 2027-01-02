@@ -1,5 +1,10 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.707 — A closing and a walkthrough are checked at the moment they are recorded.**
+- **Fixed: a change made during the confirmation was missed.** `confirmProfessionalClose` read the checklist, signed papers, appointment and contact before taking the plan lock, so a change saved in between was ignored and the purchase closed on old answers. They are now read under the lock, in the transaction that records the close. `BuyerWalkthroughService.complete` had the same gap and the same fix. This applies to the website and the app.
+- **Wording.** The closing-day forms say that unticking marks something as not done, and that empty text fields keep what is saved. The inspection plan says the same about its specialist inspections.
+- No schema change. Not run on a phone or a real database; the tests change a record at the moment the lock is taken.
+
 **Revision 1.706 — The Closing Disclosure keeps its file, and appointments are a day and a time.**
 - **Closing Disclosure.** The draft form takes one optional file (`BUYER_FILES.CLOSING_DISCLOSURE`, kept as `sourceDocumentId`), in its own step. Saving figures alone keeps the file already attached. A new revision starts without one, because it is a new document. Nothing is read from it.
 - **Fixed: dates nobody could type.** The inspection plan and walkthrough forms asked for a date and time as text and took only `2027-03-12T14:30:00Z`. They now ask for a day and a time at the home (`support/homeMoment.ts`, shared with the closing appointment), open with what is recorded, and say which half is missing. The inspection, reinspection and walkthrough need both. The contingency's time is optional: without one it runs to the end of the day. The report due and completed dates are days only.
@@ -642,7 +647,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.706
+**Version:** 1.707
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

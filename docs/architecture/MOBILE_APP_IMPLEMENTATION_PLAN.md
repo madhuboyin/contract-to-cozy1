@@ -955,3 +955,7 @@ Not yet seen on a phone.
 - Server forms only; the app's existing document, day and time fields draw them. Deploy the server first.
 - `brandCopy` in `Blocks.tsx` now rewrites the old handoff line to the current rule. It matters only for answers saved before 1.703.
 - Not checked on a phone.
+
+### Closing and walkthrough checks (2027-01-01, FRD 1.707)
+
+- Server only: the checks behind recording a close and completing a walkthrough now run under the plan lock, and three form instructions are clearer. No app release is needed.

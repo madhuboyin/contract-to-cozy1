@@ -12,7 +12,7 @@
 //     needs-review, expiry and lifecycle; the legacy vault has none of those.
 //   - Visibility is the caller's: Home Records applies the record-level rule (owner-only records are not returned to other roles); legacy
 //     documents have no such concept.
-import type { HouseholdRole, PropertyRecordType, DocumentType } from '@prisma/client';
+import type { Prisma, HouseholdRole, PropertyRecordType, DocumentType } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { homeRecordsService } from '../homeRecords.service';
 import { visibleRecordWhere } from '../homeRecordsAccess';
@@ -232,10 +232,13 @@ export async function resolvePropertyDocuments(input: {
   role: HouseholdRole;
   ids: Array<string | null | undefined>;
   includeLegacy?: boolean;
+  /** The caller's transaction, when the answer must hold for what it then writes. */
+  db?: Prisma.TransactionClient;
 }): Promise<PropertyDocumentRef[]> {
+  const db = input.db ?? prisma;
   const ids = [...new Set(input.ids.filter((value): value is string => Boolean(value)))];
   if (ids.length === 0) return [];
-  const records = await prisma.propertyRecord.findMany({
+  const records = await db.propertyRecord.findMany({
     where: { id: { in: ids }, propertyId: input.propertyId, lifecycleStatus: { not: 'TRASHED' }, ...visibleRecordWhere(input.role) },
     select: { id: true, title: true, recordType: true, description: true, verificationStatus: true, verifiedAt: true, updatedAt: true, createdAt: true },
   });
@@ -245,7 +248,7 @@ export async function resolvePropertyDocuments(input: {
   let fromLegacy: PropertyDocumentRef[] = [];
   if (input.includeLegacy) {
     const found = new Set(fromRecords.map((row) => row.id));
-    const rows = await prisma.document.findMany({
+    const rows = await db.document.findMany({
       where: { id: { in: ids.filter((id) => !found.has(id)) }, propertyId: input.propertyId, deletedAt: null },
       select: { id: true, name: true, type: true, description: true, verificationStatus: true, verifiedAt: true, updatedAt: true, createdAt: true },
     });

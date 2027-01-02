@@ -9,7 +9,6 @@ import {
   type BuyerClosingDayConfirmInput,
   type BuyerClosingDayUpdateInput,
 } from '../productFramework/buyerAcquisition.contract';
-import { BUYER_STAGES_BEFORE_CLOSE } from '../productFramework/buyerJourneyLifecycle.contract';
 import { HomeBuyerTaskService } from './HomeBuyerTask.service';
 import { BuyerAcquisitionService } from './buyerAcquisition.service';
 import { resolvePropertyAccess, ROLE_RANK } from './propertyAccess.service';
@@ -127,45 +126,43 @@ export class BuyerClosingDayService {
   static async confirmProfessionalClose(userId: string, propertyId: string, input: BuyerClosingDayConfirmInput) {
     const role = await assertAccess(userId, propertyId);
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
-    const [workspace, title] = await Promise.all([
-      prisma.buyerClosingDayWorkspace.findUnique({ where: { propertyId } }),
-      prisma.buyerTitleEscrowWorkspace.findUnique({ where: { propertyId } }),
-    ]);
-    if (!workspace) throw new APIError('Complete the Closing Day checklist before confirming close.', 409, 'CLOSING_DAY_PREPARATION_REQUIRED');
-    if (workspace.professionalClosingConfirmedAt) return this.get(userId, propertyId);
-    const missing = [
-      ['identificationReady', workspace.identificationReady],
-      ['requiredDocumentsReady', workspace.requiredDocumentsReady],
-      ['fundsReadinessReviewed', workspace.fundsReadinessReviewed],
-      ['blockersReviewed', workspace.blockersReviewed],
-      ['questionsResolved', workspace.questionsResolved],
-      ['signingCompleted', workspace.signingCompleted],
-      ['copiesReceived', workspace.copiesReceived],
-      ['signedClosingDocumentId', Boolean(workspace.signedClosingDocumentId)],
-      ['possessionConfirmed', workspace.possessionConfirmed],
-      ...itemStatuses.map((field) => [field, workspace[field] !== 'UNKNOWN'] as const),
-    ].filter(([, complete]) => !complete).map(([field]) => field);
-    if (missing.length) throw new APIError(`Complete required Closing Day confirmations: ${missing.join(', ')}.`, 409, 'CLOSING_DAY_INCOMPLETE');
-    // The signed closing record is a Home Record id (Documents slice S5b-2), resolved with the caller's role.
-    const [signedDocuments, trustedContact] = await Promise.all([
-      workspace.signedClosingDocumentId
-        ? resolvePropertyDocuments({ propertyId, role, ids: [workspace.signedClosingDocumentId] })
-        : [],
-      title?.responsibleContactId
-        ? prisma.buyerJourneyContact.findFirst({ where: { id: title.responsibleContactId, checklistId: checklist.id }, select: { id: true } })
-        : null,
-    ]);
-    if (!signedDocuments.length) throw new APIError('Attach a current signed closing record before confirming close.', 409, 'CLOSING_DAY_SIGNED_RECORD_REQUIRED');
-    if (!title?.closingAppointmentAt || title.closingAppointmentFormat === 'UNKNOWN' || !trustedContact) {
-      throw new APIError('Confirm the appointment time, method, and trusted title/escrow contact before recording close.', 409, 'CLOSING_DAY_APPOINTMENT_INCOMPLETE');
-    }
-    if (!(BUYER_STAGES_BEFORE_CLOSE as readonly string[]).includes(checklist.stage)) {
-      throw new APIError('This purchase can no longer be recorded as closed.', 409, 'BUYER_CLOSE_TRANSITION_UNAVAILABLE');
-    }
     const closedAt = new Date(input.closedAt);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
       await lockBuyerPlan(tx, propertyId);
+      // Everything the close rests on is read under the lock its writers take, so a change saved a moment earlier is never missed (FRD 1.707).
+      const [workspace, title] = await Promise.all([
+        tx.buyerClosingDayWorkspace.findUnique({ where: { propertyId } }),
+        tx.buyerTitleEscrowWorkspace.findUnique({ where: { propertyId } }),
+      ]);
+      if (!workspace) throw new APIError('Complete the Closing Day checklist before confirming close.', 409, 'CLOSING_DAY_PREPARATION_REQUIRED');
+      if (workspace.professionalClosingConfirmedAt) return;
+      const missing = [
+        ['identificationReady', workspace.identificationReady],
+        ['requiredDocumentsReady', workspace.requiredDocumentsReady],
+        ['fundsReadinessReviewed', workspace.fundsReadinessReviewed],
+        ['blockersReviewed', workspace.blockersReviewed],
+        ['questionsResolved', workspace.questionsResolved],
+        ['signingCompleted', workspace.signingCompleted],
+        ['copiesReceived', workspace.copiesReceived],
+        ['signedClosingDocumentId', Boolean(workspace.signedClosingDocumentId)],
+        ['possessionConfirmed', workspace.possessionConfirmed],
+        ...itemStatuses.map((field) => [field, workspace[field] !== 'UNKNOWN'] as const),
+      ].filter(([, complete]) => !complete).map(([field]) => field);
+      if (missing.length) throw new APIError(`Complete required Closing Day confirmations: ${missing.join(', ')}.`, 409, 'CLOSING_DAY_INCOMPLETE');
+      // The signed closing record is a Home Record id (Documents slice S5b-2), resolved with the caller's role.
+      const [signedDocuments, trustedContact] = await Promise.all([
+        workspace.signedClosingDocumentId
+          ? resolvePropertyDocuments({ propertyId, role, ids: [workspace.signedClosingDocumentId], db: tx })
+          : [],
+        title?.responsibleContactId
+          ? tx.buyerJourneyContact.findFirst({ where: { id: title.responsibleContactId, checklistId: checklist.id }, select: { id: true } })
+          : null,
+      ]);
+      if (!signedDocuments.length) throw new APIError('Attach a current signed closing record before confirming close.', 409, 'CLOSING_DAY_SIGNED_RECORD_REQUIRED');
+      if (!title?.closingAppointmentAt || title.closingAppointmentFormat === 'UNKNOWN' || !trustedContact) {
+        throw new APIError('Confirm the appointment time, method, and trusted title/escrow contact before recording close.', 409, 'CLOSING_DAY_APPOINTMENT_INCOMPLETE');
+      }
       const confirmed = await tx.buyerClosingDayWorkspace.update({
         where: { id: workspace.id },
         data: {

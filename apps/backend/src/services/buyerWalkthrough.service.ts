@@ -202,16 +202,17 @@ export class BuyerWalkthroughService {
 
   static async complete(userId: string, propertyId: string) {
     await assertAccess(userId, propertyId);
-    const workspace = await prisma.buyerWalkthroughWorkspace.findUnique({ where: { propertyId }, include: { observations: true, issues: true } });
-    if (!workspace || workspace.observations.length === 0) throw new APIError('Record at least one walkthrough observation before completing.', 409, 'BUYER_WALKTHROUGH_OBSERVATION_REQUIRED');
-    if (workspace.observations.some((item) => item.status === 'NOT_REVIEWED')) throw new APIError('Review every recorded walkthrough observation before completing.', 409, 'BUYER_WALKTHROUGH_REVIEW_INCOMPLETE');
-    const issueObservationIds = new Set(workspace.issues.map((item) => item.sourceObservationId).filter(Boolean));
-    if (workspace.observations.some((item) => item.status === 'ISSUE' && !issueObservationIds.has(item.id))) throw new APIError('Every issue observation must have a recorded escalation item.', 409, 'BUYER_WALKTHROUGH_ISSUE_REQUIRED');
-    if (workspace.issues.some((item) => item.status === 'OPEN')) throw new APIError('Route or disposition every walkthrough issue before completing.', 409, 'BUYER_WALKTHROUGH_ISSUE_ROUTING_REQUIRED');
-    if (workspace.completedAt) return this.get(userId, propertyId);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
       await lockBuyerPlan(tx, propertyId);
+      // Read under the lock, so an issue recorded a moment earlier still holds this up (FRD 1.707).
+      const workspace = await tx.buyerWalkthroughWorkspace.findUnique({ where: { propertyId }, include: { observations: true, issues: true } });
+      if (!workspace || workspace.observations.length === 0) throw new APIError('Record at least one walkthrough observation before completing.', 409, 'BUYER_WALKTHROUGH_OBSERVATION_REQUIRED');
+      if (workspace.observations.some((item) => item.status === 'NOT_REVIEWED')) throw new APIError('Review every recorded walkthrough observation before completing.', 409, 'BUYER_WALKTHROUGH_REVIEW_INCOMPLETE');
+      const issueObservationIds = new Set(workspace.issues.map((item) => item.sourceObservationId).filter(Boolean));
+      if (workspace.observations.some((item) => item.status === 'ISSUE' && !issueObservationIds.has(item.id))) throw new APIError('Every issue observation must have a recorded escalation item.', 409, 'BUYER_WALKTHROUGH_ISSUE_REQUIRED');
+      if (workspace.issues.some((item) => item.status === 'OPEN')) throw new APIError('Route or disposition every walkthrough issue before completing.', 409, 'BUYER_WALKTHROUGH_ISSUE_ROUTING_REQUIRED');
+      if (workspace.completedAt) return;
       const updated = await tx.buyerWalkthroughWorkspace.update({ where: { id: workspace.id }, data: { completedAt: now, completedByUserId: userId, lastUpdatedByUserId: userId } });
       await this.reconcile(tx, updated.id, updated.checklistId, userId, now);
     });

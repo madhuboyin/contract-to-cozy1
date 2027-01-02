@@ -113,7 +113,7 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
     title: 'How are you paying for this purchase?', question: 'Choose one. You can change it later.', seed: snap.purchasePath === 'CASH' || snap.purchasePath === 'FINANCED' ? { purchasePath: snap.purchasePath } : {},
     fields: [{ key: 'purchasePath', label: 'Payment path', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(PATH_LABELS).map(([value, label]) => ({ label, value })) } }],
   } : snap.kind === 'INSPECTION_PLAN' ? {
-    title: 'Update your inspection plan', question: 'Change what is different. Blank ones stay as they are.',
+    title: 'Update your inspection plan', question: 'Change what is different. Empty fields keep what is already saved.',
     seed: {
       ...momentSeed(snap.plan?.scheduledAt, 'scheduledDate', 'scheduledTime'), ...momentSeed(snap.plan?.appointmentCompletedAt, 'appointmentCompletedDate'), ...momentSeed(snap.plan?.reportDueAt, 'reportDueDate'),
       ...momentSeed(snap.plan?.contingencyDueAt, 'contingencyDueDate', 'contingencyDueTime'), ...momentSeed(snap.plan?.reinspectionScheduledAt, 'reinspectionScheduledDate', 'reinspectionScheduledTime'),
@@ -123,7 +123,7 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
       dayField('scheduledDate', 'Inspection day'), timeField('scheduledTime', 'Inspection time'), dayField('appointmentCompletedDate', 'Inspection completed on'), dayField('reportDueDate', 'Report due'),
       dayField('contingencyDueDate', 'Inspection contingency ends'), { ...timeField('contingencyDueTime', 'Time it ends'), helpText: 'Optional. Without one, it runs to the end of the day.' },
       textField('accessNotes', 'Access notes', false, true, 4000), textField('scopeNotes', 'Scope notes', false, true, 4000),
-      { key: 'specialistScopes', label: 'Specialist inspections to ask about', required: false, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 20, options: SPECIALIST_SCOPE_VALUES.map((value) => ({ label: scopeLabel(value), value })) } },
+      { key: 'specialistScopes', label: 'Specialist inspections to ask about', required: false, helpText: 'Untick one to remove it.', inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 20, options: SPECIALIST_SCOPE_VALUES.map((value) => ({ label: scopeLabel(value), value })) } },
       textField('newQuestion', 'Add a question for the inspector', false, false, 500),
       { key: 'reinspectionRequired', label: 'A reinspection is needed', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Yes', value: 'YES' }, { label: 'No', value: 'NO' }] } },
       dayField('reinspectionScheduledDate', 'Reinspection day'), timeField('reinspectionScheduledTime', 'Reinspection time'), dayField('reinspectionCompletedDate', 'Reinspection completed on'),
@@ -135,7 +135,7 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
     title: 'Attach your signed closing papers', question: 'Add the signed papers you were given at closing.', seed: {},
     fields: [{ ...buyerFileField('SIGNED_PAPERS', 'Signed closing papers', files, snap.attached.file?.name), required: true }],
   } : snap.kind === 'CLOSING_BEFORE' ? {
-    title: 'Before closing', question: 'Tick what is ready. Blank boxes below stay as they are.',
+    title: 'Before closing', question: 'Tick everything that is ready. Untick anything that isn’t. Empty text fields keep what is already saved.',
     seed: { ready: CLOSING_CHECKS.CLOSING_BEFORE.flatMap(([key]) => (snap.checklist?.[key] ? [key] : [])), ...(snap.owner ? { requiredDocuments: (snap.checklist?.requiredDocuments ?? []).join('\n'), preparationNotes: snap.checklist?.preparationNotes ?? '' } : {}) },
     fields: [
       { key: 'ready', label: 'What is ready', required: false, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 5, options: CLOSING_CHECKS.CLOSING_BEFORE.map(([value, label]) => ({ label, value })) } },
@@ -146,7 +146,7 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
       ] : []),
     ],
   } : snap.kind === 'CLOSING_AT' ? {
-    title: 'At closing', question: 'Tick what is done and say what you received.',
+    title: 'At closing', question: 'Tick everything that is done. Untick anything that isn’t. Then say what you received.',
     seed: { done: CLOSING_CHECKS.CLOSING_AT.flatMap(([key]) => (snap.checklist?.[key] ? [key] : [])), ...Object.fromEntries(CLOSING_ITEMS.map(([key]) => [key, String(snap.checklist?.[key] ?? 'UNKNOWN')])) },
     fields: [
       { key: 'done', label: 'What is done', required: false, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 3, options: CLOSING_CHECKS.CLOSING_AT.map(([value, label]) => ({ label, value })) } },
