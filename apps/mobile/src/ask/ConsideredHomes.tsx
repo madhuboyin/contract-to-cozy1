@@ -7,12 +7,11 @@ import { api } from '../services';
 import { didNotLoad, LoadFailed } from '../ui/controls';
 import { FormSheet } from '../ui/FormSheet';
 import { haptics } from '../ui/haptics';
-import { IconTile } from '../ui/Icon';
+import { Icon, IconTile } from '../ui/Icon';
 import { TypingContext, useJump } from '../ui/jumpTo';
 import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, useTheme } from '../ui/theme';
-import { More } from './CaptureForms';
 import { arrived, costLine, costSoFar, dollars, lostReply, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
 import { ChoiceField } from './ChoiceField';
 import { LoanTerm } from './LoanTerm';
@@ -48,7 +47,8 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
   const [editing, setEditing] = useState<ConsideredHome | null | undefined>(undefined);
   const [values, setValues] = useState<HomeValues>({});
   const [attempted, setAttempted] = useState(false);
-  const [more, setMore] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Partial<Record<string, boolean>>>({});
+  const [focusMissing, setFocusMissing] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -65,8 +65,13 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
   const touched = HOME_FIELDS.some(f => (values[f.key] ?? '').trim() !== original[f.key]);
   const waits = (f: HomeField) => !f.first && !original[f.key] && !(PLACE.has(f.key) && !!values.addressLine?.trim());
 
-  const start = (home: ConsideredHome | null, expandMissing = false) => { setEditing(home); setValues(homeValues(home)); setAttempted(false); setMore(expandMissing); setProblem(null); setDone(null); setUnsure(null); };
-  const back = (said: string | null) => { setEditing(undefined); setProblem(null); setUnsure(null); setDone(said); };
+  const start = (home: ConsideredHome | null, missingFields?: string[] | null) => {
+    setEditing(home); setValues(homeValues(home)); setAttempted(false);
+    setFocusMissing(missingFields?.length ? missingFields : null);
+    setOpenGroups(missingFields?.length ? { HOME: true } : {});
+    setProblem(null); setDone(null); setUnsure(null);
+  };
+  const back = (said: string | null) => { setEditing(undefined); setFocusMissing(null); setProblem(null); setUnsure(null); setDone(said); };
   const cancel = () => {
     if (busy) return;
     if (editing === undefined) { turn(null); return onClose(); }
@@ -75,7 +80,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
   };
   const scenarios = useScenarios({ home, open: open && at === 'SCENARIOS', online, onBack: () => turn('HOME') });
   const comparison = useComparison({ homes, open: open && at === 'COMPARE', online, onBack: () => turn(null), onCompare: () => ask(COMPARE) });
-  const move = useMove({ home, open: open && at === 'MOVE' && editing === undefined, online, onBack: () => turn('HOME'), onEdit: () => start(home, true), onMoved: propertyId => {
+  const move = useMove({ home, open: open && at === 'MOVE' && editing === undefined, online, onBack: () => turn('HOME'), onEdit: missing => start(home, missing), onMoved: propertyId => {
     setChosen(h => (h ? { ...h, promotedPropertyId: propertyId } : h)); turn('MOVED'); void list.refetch(); void moved.refetch();
   } });
   const cost = useQuery({ queryKey: ['considered-scenarios', home?.id], queryFn: ({ signal }) => api.ask.scenarios(home!.id, signal), enabled: open && at === 'HOME' && !!home, staleTime: 0, retry: false });
@@ -116,7 +121,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
     if (running.current || editing === undefined) return;
     setAttempted(true);
     const wrong = HOME_FIELDS.find(f => read.problems[f.key]);
-    if (wrong) { if (waits(wrong)) setMore(true); return jumpTo(wrong.key, read.problems[wrong.key]); }
+    if (wrong) { if (waits(wrong)) setOpenGroups(g => ({ ...g, [wrong.group]: true })); return jumpTo(wrong.key, read.problems[wrong.key]); }
     const body = editing ? homeChanges(editing, read.body) : read.body;
     if (editing && !Object.keys(body).length) return back(null);
     if (!online) return setProblem('You’re offline. What you entered is kept here; save it once you’re connected.');
@@ -189,22 +194,50 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
     const blocked = attempted && Object.keys(read.problems).length > 0;
     const cost = costSoFar(read.body);
     const known = cost.cashToCloseCents !== null || cost.monthlyCents !== null;
+    const isFocusedMissing = !!editing && !!focusMissing?.length;
+    const missingPlaceFields = HOME_FIELDS.filter(f => PLACE.has(f.key));
+    const extraGroups = HOME_GROUPS.filter(g => extra.some(f => f.group === g.id));
     return (
-      <FormSheet visible={open} title={editing ? 'Edit ' + editing.label : 'Add a home'} page={page} onCancel={cancel} onAside={() => { if (!busy) onClose(); }}
+      <FormSheet visible={open} title={isFocusedMissing ? 'Add missing details' : editing ? 'Edit ' + editing.label : 'Add a home'} page={page} onCancel={cancel} onAside={() => { if (!busy) onClose(); }}
         footer={<>
-          {known ? <Text testID="cost-so-far" style={[styles.note, styles.bold, { color: theme.text }]}>{[cost.cashToCloseCents === null ? null : `About ${dollars(cost.cashToCloseCents)} to close`, cost.monthlyCents === null ? null : `about ${dollars(cost.monthlyCents)} a month`].filter(Boolean).join(' · ').replace(/^a/, 'A')}</Text> : null}
+          {!isFocusedMissing && known ? <Text testID="cost-so-far" style={[styles.note, styles.bold, { color: theme.text }]}>{[cost.cashToCloseCents === null ? null : `About ${dollars(cost.cashToCloseCents)} to close`, cost.monthlyCents === null ? null : `about ${dollars(cost.monthlyCents)} a month`].filter(Boolean).join(' · ').replace(/^a/, 'A')}</Text> : null}
           {blocked ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>Fix the marked details to continue.</Text> : null}
           {problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}
-          <Btn theme={theme} wide kind="primary" label={busy ? (unsure ? 'Checking…' : 'Saving…') : unsure ? 'Check whether it was added' : editing ? 'Save changes' : 'Add this home'} disabled={busy} onPress={() => void save()} />
+          <Btn theme={theme} wide kind="primary" label={busy ? (unsure ? 'Checking…' : 'Saving…') : unsure ? 'Check whether it was added' : isFocusedMissing ? 'Save and continue' : editing ? 'Save changes' : 'Add this home'} disabled={busy} onPress={() => void save()} />
         </>}>
-        <Text style={muted}>Enter a street address or give this home a name. Everything else is optional — a blank stays “not entered”, never zero.</Text>
+        <Text style={muted}>{isFocusedMissing ? `Needed before moving ${editing.label} to your homes: ${focusMissing!.join(', ')}.` : 'Enter a street address or give this home a name. Everything else is optional — a blank stays “not entered”, never zero.'}</Text>
         {busy || unsure ? <Text style={[styles.body, { color: theme.text }]}>{values.addressLine}</Text> : <AddressField value={values.addressLine ?? ''} onChange={text => setValues(v => ({ ...v, addressLine: text }))}
           onFound={found => setValues(v => ({ ...v, addressLine: [found.address, found.unit].filter(Boolean).join(', '), city: found.city, state: found.state, postalCode: found.zipCode }))} />}
         {attempted && read.problems.addressLine ? <Text style={[styles.note, { color: theme.critical }]}>{read.problems.addressLine}</Text> : null}
-        {shown.length > 8 ? underHeadings(shown) : lay(shown)}
-        {!known && !read.body.listPriceCents ? <Text style={muted}>Add the price, taxes, insurance and your loan to see what it would cost to buy and own.</Text>
-          : <Text style={muted}>{known ? ['An estimate from your numbers, not a lender’s quote', costLine(cost).split('. ')[1]].filter(Boolean).join('. ') : costLine(cost)}.</Text>}
-        <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}><View style={styles.groups}>{underHeadings(extra)}</View></More>
+        {isFocusedMissing ? lay(missingPlaceFields) : (
+          <>
+            {shown.length > 8 ? underHeadings(shown) : lay(shown)}
+            {!known && !read.body.listPriceCents ? <Text style={muted}>Add the price, taxes, insurance and your loan to see what it would cost to buy and own.</Text>
+              : <Text style={muted}>{known ? ['An estimate from your numbers, not a lender’s quote', costLine(cost).split('. ')[1]].filter(Boolean).join('. ') : costLine(cost)}.</Text>}
+            {extraGroups.length ? (
+              <View style={styles.groups}>
+                {extraGroups.map(g => {
+                  const groupFields = extra.filter(f => f.group === g.id);
+                  const expanded = !!openGroups[g.id];
+                  const filledCount = groupFields.filter(f => (values[f.key] ?? '').trim().length > 0).length;
+                  return (
+                    <View key={g.id} style={styles.gap}>
+                      <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setOpenGroups(prev => ({ ...prev, [g.id]: !prev[g.id] }))}
+                        style={[styles.sectionToggle, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                        <View style={styles.sectionMeta}>
+                          <Text style={[styles.heading, { color: theme.text }]}>{g.title}</Text>
+                          <Text style={[styles.note, { color: theme.muted }]}>{filledCount ? `${filledCount} of ${groupFields.length} entered` : `${groupFields.length} optional ${groupFields.length === 1 ? 'field' : 'fields'}`}</Text>
+                        </View>
+                        <Icon name={expanded ? 'up' : 'down'} size={18} color={theme.muted} />
+                      </Pressable>
+                      {expanded ? lay(groupFields) : null}
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
+          </>
+        )}
       </FormSheet>
     );
   }
@@ -319,4 +352,6 @@ const styles = StyleSheet.create({
   kpiCell: { flex: 1, gap: 2 },
   kpiLabel: { fontSize: 13, lineHeight: 18 },
   kpiValue: { ...HEADING, fontSize: 20, lineHeight: 26 },
+  sectionToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
+  sectionMeta: { flex: 1, gap: 2 },
 });

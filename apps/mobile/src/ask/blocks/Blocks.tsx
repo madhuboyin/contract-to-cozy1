@@ -233,7 +233,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const [, subject, verdict] = (panel && /^(.{2,40}?) — (.+)$/.exec(full)) || [null, null, full];
   // A headline carries no full stop; one that is really a paragraph keeps its own.
   const headline = sentences(verdict).length === 1 ? verdict.replace(/([^.])\.$/, '$1') : verdict;
-  const size = later || headline.length > 90 ? styles.headlineSmall : headline.length > 52 ? styles.headlineMedium : null;
+  const size = later || headline.length > 90 ? styles.headlineSmall : headline.length > 44 ? styles.headlineMedium : null;
   const icon = iconFor(full, 'home');
   const tint = iconTint(theme, icon);
   const cleanRefiCopy = (text: string) => {
@@ -268,8 +268,8 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
   const showWarningMark = !!mark && !subject && !isEmptyState;
   return (
-    <View style={panel ? [styles.panel, { backgroundColor: tint.bg }] : styles.summary}>
-      {panel ? <View style={[styles.panelArt, { backgroundColor: theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
+    <View style={panel ? [styles.panel, { backgroundColor: isEmptyState ? theme.surface : tint.bg }, isEmptyState && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }] : styles.summary}>
+      {panel ? <View style={[styles.panelArt, { backgroundColor: isEmptyState ? theme.subtle : theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
         <Icon name={showWarningMark ? mark : icon} size={76} color={showWarningMark ? tone : tint.fg} strokeWidth={1.3} /></View> : null}
       <View style={panel ? styles.panelHead : null}>
       {subject ? (
@@ -1098,14 +1098,24 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
       {visible.map(section => {
         const rows = section.items.filter(item => item !== firstUp && (!finding || matches(item)));
         if (finding && !rows.length) return null;
+        const collapsibleClosing = block.id === 'buyer-closing-day-remaining' && !single;
         const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
         const open = expanded[section.id] ?? false;
-        const items = finding ? rows.map(found) : open ? rows : rows.slice(0, limit);
+        const items = finding ? rows.map(found) : collapsibleClosing ? (open ? rows : []) : open ? rows : rows.slice(0, limit);
         const missing = section.count - (section.offset ?? 0) - section.items.length;
         const shared = sharedDetails(section.items);
         return (
           <View key={section.id} style={styles.section}>
-            {single ? null : (
+            {collapsibleClosing ? (
+              <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))}
+                style={[styles.closingToggle, { backgroundColor: theme.surface, borderColor: theme.border }, lift(theme)]}>
+                <View style={styles.shrink}>
+                  <Text style={[styles.body, styles.bold, { color: theme.text }]}>{section.title}</Text>
+                  <Text style={[styles.small, { color: theme.muted }]}>{section.count} {section.count === 1 ? 'item' : 'items'} remaining</Text>
+                </View>
+                <Icon name={open ? 'up' : 'down'} size={18} color={theme.muted} />
+              </Pressable>
+            ) : single ? null : (
               <Text accessibilityRole="header" style={[styles.sectionTitle, styles.inset, { color: theme.muted }]}>
                 {section.title}{finding ? ` (${rows.length})` : section.count > 1 ? ` (${section.count})` : ''}
               </Text>
@@ -1131,7 +1141,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
                 ))}
               </View>
             ) : null}
-            {rows.length > limit && !finding ? (
+            {!collapsibleClosing && rows.length > limit && !finding ? (
               <Pressable accessibilityRole="button" onPress={() => setExpanded(e => ({ ...e, [section.id]: !open }))} style={[styles.more, styles.inset]}>
                 <Text style={[styles.actionText, { color: theme.brand }]}>{open ? 'Show fewer' : `Show ${rows.length - limit} more`}</Text>
               </Pressable>
@@ -2619,6 +2629,7 @@ const styles = StyleSheet.create({
   actionText: { fontSize: 16, fontWeight: '600' },
   section: { gap: 8, marginTop: 2 },
   sectionTitle: { fontSize: 15, fontWeight: '600' },
+  closingToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 14, gap: 12 },
   row: { borderTopWidth: StyleSheet.hairlineWidth, paddingVertical: 11, gap: 8 },
   firstRow: { borderTopWidth: 0 },
   rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: TOUCH },

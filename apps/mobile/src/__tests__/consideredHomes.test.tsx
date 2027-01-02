@@ -115,7 +115,7 @@ test('adds a home: the short form first, one save, and back to the list', async 
   expect(screen.getByText('Enter the address or a name.')).toBeTruthy();
   expect(mockAdd).not.toHaveBeenCalled();
   await type('Name', 'Oak Lane');
-  await press('Additional details');
+  await press(/^Your loan for this home/);
   await type('Mortgage rate (%)', '6.25');
   mockList.mockResolvedValue([{ ...oak, id: 'new', mortgageRatePercent: 6.25 }]);
   await press('Add this home');
@@ -300,7 +300,7 @@ describe('under contract', () => {
     await press('I’m under contract');
     await screen.findByText('Add the ZIP code before moving this home.');
     await press('Add what’s missing');
-    expect(screen.getByText('Edit Maple Street')).toBeTruthy();
+    expect(screen.getByText('Add missing details')).toBeTruthy();
     mockReview.mockResolvedValue(review({ existingHome: { propertyId: 'p1', name: null, address: '12 Maple Ave', linkable: true } }));
     await press('Cancel');
     await fireEvent.press(await screen.findByRole('button', { name: 'Link to my existing home' }));
@@ -323,7 +323,8 @@ test('the form works the cost out while the numbers go in, and the loan is chose
   await show();
   await screen.findByText('Compare before you buy');
   await act(async () => { press('Add a home'); });
-  await act(async () => { press('Additional details'); });
+  await act(async () => { press(/^Costs you know or expect/); });
+  await act(async () => { press(/^Your loan for this home/); });
   expect(screen.queryByTestId('cost-so-far')).toBeNull();
   await act(async () => { type('Price ($)', '425000'); });
   await act(async () => { type('Down payment (%)', '20'); });

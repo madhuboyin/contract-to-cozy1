@@ -27,16 +27,21 @@ const isBlank = (value: string) => /^(?:not |no |unknown|n\/a|—|-$)/i.test(val
 export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'> } & BlockProps) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
   const labels = [...new Set(block.options.flatMap(o => o.attributes.map(a => a.label)))];
   const valuesOf = (label: string) => block.options.flatMap(option => {
     const attribute = option.attributes.find(a => a.label === label);
     return attribute ? [{ option, attribute }] : [];
   });
   const measures = block.options.length > 1 ? labels.filter(l => valuesOf(l).length > 1) : [];
-  const shown = all ? measures : measures.slice(0, MEASURES_SHOWN);
+  const available = measures.filter(label => valuesOf(label).some(v => !isBlank(v.attribute.value)));
+  const missing = measures.filter(label => valuesOf(label).every(v => isBlank(v.attribute.value)));
+  const primary = available.length ? available : measures;
+  const shown = all ? primary : primary.slice(0, MEASURES_SHOWN);
+  const foldedMissing = available.length ? missing : [];
   // One measure is drawn: the first that every option has a plain amount for. Two options have room for each, every one on its own scale.
   const two = block.options.length === 2;
-  const drawn = measures.find(label => valuesOf(label).length === block.options.length && barsFor(valuesOf(label).map(v => v.attribute.value)));
+  const drawn = primary.find(label => valuesOf(label).length === block.options.length && barsFor(valuesOf(label).map(v => v.attribute.value)));
   return (
     <View style={styles.comparison} accessibilityLabel={`${block.title}, ${block.options.length} options`}>
       <Card theme={theme}>
@@ -68,10 +73,23 @@ export function ComparisonBlock({ block, ...props }: { block: Block<'COMPARISON'
             </View>
           );
         })}
-        {measures.length > MEASURES_SHOWN ? (
+        {primary.length > MEASURES_SHOWN ? (
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: all }} onPress={() => setAll(v => !v)} style={styles.more}>
-            <Text style={[styles.body, styles.bold, { color: theme.brand }]}>{all ? 'Show fewer' : `Compare ${measures.length - MEASURES_SHOWN} more`}</Text>
+            <Text style={[styles.body, styles.bold, { color: theme.brand }]}>{all ? 'Show fewer' : `Compare ${primary.length - MEASURES_SHOWN} more`}</Text>
           </Pressable>
+        ) : null}
+        {foldedMissing.length ? (
+          <>
+            <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMissing }} onPress={() => setShowMissing(v => !v)} style={styles.more}>
+              <Text style={[styles.small, styles.bold, { color: theme.muted }]}>
+                {showMissing ? 'Hide missing details' : `${foldedMissing.length} ${foldedMissing.length === 1 ? 'detail needs' : 'details need'} more information`}
+              </Text>
+            </Pressable>
+            {showMissing ? foldedMissing.map(label => {
+              const values = valuesOf(label);
+              return <View key={label} style={[styles.measure, { borderColor: theme.border }]}><Fact row theme={theme} label={label} value={values[0]?.attribute.value ?? 'Not entered'} /></View>;
+            }) : null}
+          </>
         ) : null}
       </Card>
       {block.options.map((option, index) => {

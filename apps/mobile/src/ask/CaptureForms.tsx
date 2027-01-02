@@ -137,11 +137,11 @@ function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct
       {beside ? opener ? null : <Btn theme={theme} wide label="Change these details" disabled={busy} onPress={() => setOpen(true)} /> : (
         <Panel theme={theme} label={cleanTitle}>
           <Text accessibilityRole="header" style={[styles.title, { color: theme.text }]}>{cleanTitle}</Text>
-          <Text style={[styles.note, { color: theme.muted }]}>{touched ? 'Not saved yet. What you entered is kept here.' : 'Nothing is saved yet.'}</Text>
+          <Text style={[styles.note, { color: theme.muted }]}>{touched ? 'Draft kept here until you save.' : 'Nothing has been saved yet.'}</Text>
           {open ? null : status}
           <View style={styles.finish}>
-            <Btn theme={theme} wide kind="primary" label={touched ? 'Continue' : 'Open the form'} onPress={() => setOpen(true)} />
-            <Btn theme={theme} wide kind="quiet" label="Never mind" disabled={busy} hint="Nothing is saved." onPress={drop} />
+            <Btn theme={theme} wide kind="primary" label={touched ? 'Continue editing' : 'Open the form'} onPress={() => setOpen(true)} />
+            <Btn theme={theme} wide kind="quiet" label={touched ? 'Discard draft' : 'Never mind'} disabled={busy} hint="Nothing is saved." onPress={drop} />
           </View>
         </Panel>
       )}
@@ -431,7 +431,8 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
     const quickWork = !usual.length && s.type === 'SHORT_TEXT' && /^what work is it for\??$/i.test(field.label) ? ['Repair', 'Replacement', 'Install', 'Inspection'] : [];
     const thisYear = new Date().getFullYear();
     const quickPresets: Array<{ label: string; value: string }> = !usual.length && !quickWork.length
-      ? field.key === 'remainingTermYears' ? [{ label: '15 yrs', value: '15' }, { label: '20 yrs', value: '20' }, { label: '25 yrs', value: '25' }, { label: '30 yrs', value: '30' }]
+      ? s.type === 'TIME' ? ['9:00 AM', '10:00 AM', '11:00 AM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM'].map(t => ({ label: t, value: t }))
+      : field.key === 'remainingTermYears' ? [{ label: '15 yrs', value: '15' }, { label: '20 yrs', value: '20' }, { label: '25 yrs', value: '25' }, { label: '30 yrs', value: '30' }]
       : field.key === 'closingCostAmount' ? [{ label: '$3,000', value: '3000' }, { label: '$5,000', value: '5000' }, { label: '$6,000', value: '6000' }, { label: '$8,000', value: '8000' }]
       : field.key === 'taxYear' ? [thisYear, thisYear - 1, thisYear - 2].map(y => ({ label: String(y), value: String(y) }))
       : [] : [];

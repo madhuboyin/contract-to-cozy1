@@ -150,7 +150,7 @@ export function useComparison({ homes, open, online, onBack, onCompare }: { home
 }
 
 /** "I'm under contract": what would be created and what would not, then one deliberate press. */
-export function useMove({ home, open, online, onBack, onEdit, onMoved }: { home: ConsideredHome | null; open: boolean; online: boolean; onBack(): void; onEdit(): void; onMoved(propertyId: string): void }): SheetPage {
+export function useMove({ home, open, online, onBack, onEdit, onMoved }: { home: ConsideredHome | null; open: boolean; online: boolean; onBack(): void; onEdit(missing?: string[]): void; onMoved(propertyId: string): void }): SheetPage {
   const theme = useTheme();
   const { busy, problem, setProblem, work } = useWork(online);
   const [closing, setClosing] = useState('');
@@ -185,7 +185,7 @@ export function useMove({ home, open, online, onBack, onEdit, onMoved }: { home:
           {review.canPromote && !link ? <Group title="Not carried over">{review.proposal.notCarriedOver.map(item => <Row key={item} label={item} />)}</Group> : null}
         </>,
     footer: <><Problem text={problem} />{!review ? null : review.canPromote ? <Btn theme={theme} wide kind="primary" label={busy ? 'Moving…' : link ? 'Link to my existing home' : 'Add it as under contract'} disabled={busy} onPress={go} />
-      : review.blockedReason ? null : <Btn theme={theme} wide kind="primary" label="Add what’s missing" onPress={onEdit} />}</>,
+      : review.blockedReason ? null : <Btn theme={theme} wide kind="primary" label="Add what’s missing" onPress={() => onEdit(review.proposal.missingRequired)} />}</>,
   };
 }
 

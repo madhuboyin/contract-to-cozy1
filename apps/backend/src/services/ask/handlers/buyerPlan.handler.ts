@@ -265,6 +265,21 @@ async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?
   const phaseLabel = buyerJourneyStageLabel(overview.journey.stage);
   const setup = buyerSetupPrompt(overview);
   const total = data.deadlineTotals?.blockers ?? overview.blockers.length;
+  const nextTitle = overview.nextAction?.title?.toLowerCase() ?? '';
+  const nextDomainAction = !overview.nextAction ? null
+    : /insurance|coverage|policy|binder/.test(nextTitle) ? { id: 'buyer-next-insurance', label: 'Review closing insurance', message: 'Show my insurance quotes for closing', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_INSURANCE_READINESS' as const, style: 'PRIMARY' as const }
+    : /loan|financing|appraisal|underwrit|mortgage|lender/.test(nextTitle) ? { id: 'buyer-next-financing', label: 'Review financing', message: 'What financing items could delay closing?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_FINANCING_READINESS' as const, style: 'PRIMARY' as const }
+    : /inspection/.test(nextTitle) ? { id: 'buyer-next-inspection', label: 'Review inspection', message: 'Which inspection findings still need a decision?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_INSPECTION_REVIEW' as const, style: 'PRIMARY' as const }
+    : /contract|contingency|offer/.test(nextTitle) ? { id: 'buyer-next-contract', label: 'Review contract dates', message: 'Which contract dates still need confirmation?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_CONTRACT_TIMELINE' as const, style: 'PRIMARY' as const }
+    : /title|escrow|survey|hoa/.test(nextTitle) ? { id: 'buyer-next-title', label: 'Review title & escrow', message: 'What is still open with title or escrow?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_TITLE_ESCROW_READINESS' as const, style: 'PRIMARY' as const }
+    : /walkthrough/.test(nextTitle) ? { id: 'buyer-next-walkthrough', label: 'Prepare final walkthrough', message: 'What is left for my final walkthrough?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_WALKTHROUGH_READINESS' as const, style: 'PRIMARY' as const }
+    : /disclosure|funds|wire/.test(nextTitle) ? { id: 'buyer-next-disclosure', label: 'Review Closing Disclosure', message: 'What changed in my Closing Disclosure?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_DISCLOSURE_FUNDS_READINESS' as const, style: 'PRIMARY' as const }
+    : /closing|signing/.test(nextTitle) ? { id: 'buyer-next-closing', label: 'Review closing day', message: 'What do I need for closing day?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_CLOSING_DAY_READINESS' as const, style: 'PRIMARY' as const }
+    : null;
+  const planActions = [
+    ...(nextDomainAction ? [nextDomainAction] : []),
+    { id: 'buyer-next-deadlines', label: 'See deadlines', message: 'What is due before closing?', interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_DEADLINES' as const, style: (nextDomainAction ? 'SECONDARY' : 'PRIMARY') as 'PRIMARY' | 'SECONDARY' },
+  ];
 
   return {
     status: overview.blockers.length ? 'READY_WITH_LIMITATIONS' : 'ANSWERED',
@@ -279,7 +294,7 @@ async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?
           ? `You're in the ${phaseLabel} phase. The Closing Plan is ${overview.journey.progress.percent}% complete with ${remaining} of ${overview.journey.progress.total} applicable pre-close tasks remaining.${total ? ` ${total} item${total === 1 ? ' needs' : 's need'} attention.` : ''}`
           : `You're in the ${phaseLabel} phase. The Buyer Plan has no executable pre-close task right now. It is ${overview.journey.progress.percent}% complete.`,
         tone: overview.blockers.length ? 'CAUTION' : 'DEFAULT',
-        actions: [],
+        actions: planActions,
       },
       BUYER_PROFESSIONAL_BOUNDARY,
     ],
@@ -617,10 +632,16 @@ async function buyerInspectionReviewResult(userId: string, propertyId: string): 
           ? 'Each finding needs a decision: seller negotiation, accepted post-close work, verified fact, or dismissed with reason. Ask can draft a decision, and nothing is recorded until you confirm it.'
           : `${overview.evidence.inspectionReportCount} inspection report${overview.evidence.inspectionReportCount === 1 ? '' : 's'} recorded for this purchase.`,
         tone: openFindings > 0 ? 'CAUTION' : 'DEFAULT',
-        actions: (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER ? [{
-          id: SETUP_ACTION_IDS.INSPECTION_PLAN, label: 'Update my inspection plan', message: SETUP_MESSAGES.INSPECTION_PLAN, interactionType: 'START_WORKFLOW' as const,
-          operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
-        }] : [],
+        actions: (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER ? [
+          ...(overview.evidence.inspectionState === 'NOT_STARTED' ? [{
+            id: 'buyer-inspection-add-report', label: 'Add inspection report', message: 'Show my closing documents', interactionType: 'START_WORKFLOW' as const,
+            operationId: 'BUYER_DOCUMENT_READINESS' as const, style: 'PRIMARY' as const,
+          }] : []),
+          {
+            id: SETUP_ACTION_IDS.INSPECTION_PLAN, label: 'Update my inspection plan', message: SETUP_MESSAGES.INSPECTION_PLAN, interactionType: 'START_WORKFLOW' as const,
+            operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
+          },
+        ] : [],
       },
       BUYER_PROFESSIONAL_BOUNDARY,
     ],
@@ -1520,6 +1541,11 @@ async function buyerCostReadinessResult(userId: string, propertyId: string, mess
         const rows = page.rows(ordered).filter(task => (task.estimatedCostCents == null ? 'Missing estimates' : bucket(task)) === name);
         return rows.length ? [{ id: 'costs-' + index, title: name, count: rows.length, items: rows.map(task => ({
           id: task.id, title: task.title, description: null, meta: [task.estimatedCostCents == null ? 'No estimate' : money(task.estimatedCostCents)], status: task.status, href: null,
+          entityType: 'BUYER_TASK' as const,
+          actions: task.planStatus === 'ACTIVE' ? [{
+            id: 'buyer-task-update', label: task.estimatedCostCents == null ? 'Add estimate' : 'Update estimate',
+            message: 'Update this Buyer Plan task.', interactionType: 'MUTATE_RECORD' as const, operationId: 'BUYER_TASK_UPDATE' as const, style: 'PRIMARY' as const,
+          }] : [],
         })) }] : [];
       }), actions: [],
     });

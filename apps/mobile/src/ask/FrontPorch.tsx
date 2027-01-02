@@ -29,8 +29,8 @@ const FALLBACK_PROMPTS = [
 const ATTENTION: LaunchContext = { surface: 'MOBILE_ASK', capabilityId: 'home-operations', operationId: 'HOME_ACTIONS' };
 const SEE_ALL: AskRequest = { message: 'What needs my attention around the home?', launchContext: ATTENTION };
 /** How tall the picture is, and what the drawn house needs from the end of the name to the card. The more there is to show under it, the smaller. */
-const SCENE = { calm: 336, full: 276, small: 206 };
-const HOUSE = { calm: 200, full: 200, small: 142 };
+const SCENE = { calm: 336, full: 276, small: 206, buying: 168 };
+const HOUSE = { calm: 200, full: 200, small: 142, buying: 112 };
 /** Before labels left from an earlier scan have been looked for. */
 const NO_LABELS: Pick<WalkState, 'items' | 'checked'> = { items: [], checked: true };
 
@@ -141,7 +141,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const buying = stage === 'SHOPPING' || stage === 'UNDER_CONTRACT';
   const purchase = usePurchase(propertyId, journey);
   const setup = stage === 'RECENT_OWNER' || (journey?.state === 'AVAILABLE' && journey.entryPath === 'NEW_HOME_SETUP');
-  const size = going || purchase.card || now > 0 || fontScale > 1.3 ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
+  const size = purchase.card?.stage === 'buying' && fontScale <= 1.3 ? 'buying' : going || purchase.card || now > 0 || fontScale > 1.3 ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
   const scene = insets.top + Math.max(SCENE[size], words + HOUSE[size]);
   const reason = attention.length > 1 && list?.items[0] === top && list.items[1] === attention[1] ? top?.comparativeReasonCodes?.map(code => reasons.get(code)).find(Boolean) : undefined;
   const deadline = top?.deadlineAt ? Date.parse(top.deadlineAt) : NaN;
