@@ -49,10 +49,38 @@ function sectionNote(key: SectionKey, section: CommunitySection<unknown>, city: 
   }
 }
 
-const eventItem = (event: CommunityEvent) => ({
-  id: `event:${event.externalId}`, title: event.title, description: null as string | null, entityType: null, href: null, status: null as string | null,
-  meta: [when(event.startTime), event.venueName ?? null, event.category ? getCategoryDisplayName(event.category) : null].filter((value): value is string => Boolean(value)),
-});
+const safeExternalUrl = (value: string | null | undefined): string | null => {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value.trim());
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : null;
+  } catch {
+    return null;
+  }
+};
+
+const SOURCE_LABELS: Readonly<Record<CommunityEvent['source'], string>> = {
+  google_events: 'Google Events',
+  ticketmaster: 'Ticketmaster',
+};
+
+const eventItem = (event: CommunityEvent) => {
+  const location = [event.venueName, event.city && event.state ? `${event.city}, ${event.state}` : event.city].filter(Boolean).join(' · ') || null;
+  return {
+    id: `event:${event.externalId}`,
+    title: event.title,
+    description: clip(event.description, 320),
+    entityType: 'COMMUNITY_EVENT' as string | null,
+    href: safeExternalUrl(event.externalUrl),
+    status: null as string | null,
+    meta: [
+      when(event.startTime),
+      location,
+      event.category ? getCategoryDisplayName(event.category) : null,
+      SOURCE_LABELS[event.source] ?? null,
+    ].filter((value): value is string => Boolean(value)),
+  };
+};
 const noticeItem = (notice: CommunityNotice, index: number, kind: string) => ({
   id: `${kind}:${index}:${notice.title.slice(0, 40)}`, title: notice.title, description: clip(notice.description, 240), entityType: null, href: null, status: null as string | null,
   meta: [notice.sourceName, when(notice.publishedAt)].filter((value): value is string => Boolean(value)),

@@ -142,6 +142,7 @@ export function mapGoogleEventResult(
     source: 'google_events',
     externalId: stableExternalId(title, startTime, venueName ?? externalUrl),
     title,
+    description,
     category,
     startTime,
     endTime: null,

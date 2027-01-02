@@ -38,18 +38,19 @@ test('routing: the community questions reach the operation; writes, the radar, w
   }
 });
 
-test('a ready overview lists each section, switches view by declared actions, names its source and shows no link', () => {
+test('a ready overview lists each section, switches view by declared actions, names its source and carries event detail links', () => {
   const result = communityFromSections('ALL', 'Princeton', 'NJ', { events: sec('READY', [event('1'), event('2')]), alerts: sec('READY', [notice('Road closure on Nassau St')]), trash: sec('READY', [notice('Recycling moves to Wednesday')]) });
   for (const block of result.blocks) AskPresentationBlockSchema.parse(block);
   assert.equal(result.reasonCode, 'COMMUNITY_READY');
   assert.match(result.blocks[0].body, /2 events, 1 alert, 1 recycling update found for Princeton/);
   assert.deepEqual(result.blocks[0].actions.map((action) => action.id), ['community-show-events', 'community-show-alerts', 'community-show-trash']);
   assert.ok(result.blocks[0].actions.every((action) => action.operationId === 'COMMUNITY_UPDATES' && resolveAskOperation(action.message).operationId === 'COMMUNITY_UPDATES'));
-  const text = JSON.stringify(result);
-  assert.doesNotMatch(text, /https?:\/\//, 'no source link is carried');
-  const items = result.blocks.filter((block) => block.type === 'GROUPED_LIST').flatMap((block) => block.sections[0].items);
-  assert.ok(items.every((item) => item.href === null));
-  assert.ok(items.some((item) => item.meta.includes('Princeton NJ - General Municipal Alerts (RSS)')));
+  const lists = result.blocks.filter((block) => block.type === 'GROUPED_LIST');
+  const eventItems = lists.find((block) => block.id === 'community-events-list').sections[0].items;
+  assert.ok(eventItems.every((item) => item.entityType === 'COMMUNITY_EVENT' && item.href === 'https://example.test/e'));
+  const nonEventItems = lists.filter((block) => block.id !== 'community-events-list').flatMap((block) => block.sections[0].items);
+  assert.ok(nonEventItems.every((item) => item.href === null));
+  assert.ok(nonEventItems.some((item) => item.meta.includes('Princeton NJ - General Municipal Alerts (RSS)')));
 });
 
 test('each empty section says why: none found, no feed for the city, no public trash feed, or the source did not answer', () => {

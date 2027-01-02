@@ -1,7 +1,7 @@
 import { Intro } from './Intro';
 import { readable } from '../readable';
 import { Children, useEffect, useContext, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { AccessibilityInfo, ActivityIndicator, AppState, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
+import { AccessibilityInfo, ActivityIndicator, AppState, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { dueWord } from '../due';
 import { CALL_911_HINT, call911 } from '../../ui/call911';
 import { DocumentDetail } from '../../documents/DocumentViews';
@@ -315,7 +315,7 @@ function OpenConsidered({ said }: { said: string }) {
 
 const KIND_ICON: Record<string, IconName> = {
   MAINTENANCE_TASK: 'wrench', INVENTORY_ITEM: 'box', INVENTORY_ROOM: 'sofa', PROPERTY_RECORD: 'document', HOME_REPORT_EXPORT: 'document', WARRANTY: 'shield',
-  INSURANCE_POLICY: 'shield', GUIDANCE_JOURNEY: 'calendar', HOME_EVENT: 'calendar',
+  INSURANCE_POLICY: 'shield', GUIDANCE_JOURNEY: 'calendar', HOME_EVENT: 'calendar', COMMUNITY_EVENT: 'calendar',
 };
 const itemIcon = (item: GroupedListItem): IconName => item.meta.some(m => /^Joined /.test(m)) ? 'face' : (item.entityType === 'PROPERTY_RECORD' || item.entityType === 'DOCUMENT') ? 'document' : iconFor(item.title, KIND_ICON[item.entityType ?? ''] ?? 'home');
 
@@ -335,6 +335,46 @@ type ItemSheetProps = { item: GroupedListItem; near?: string[]; /** The row's ow
 /** Sends one of an item card's own questions. */
 const askOf = (ask: ItemCardAsk, sourceExecutionId: string) =>
   ({ message: ask.message, launchContext: { surface: 'MOBILE_ASK' as const, sourceExecutionId, operationId: ask.operationId, entityType: ask.entityType, entityId: ask.entityId } });
+
+function safeEventHref(href: string | null | undefined): { url: string; host: string } | null {
+  if (!href) return null;
+  try {
+    const parsed = new URL(href.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    const host = parsed.hostname.replace(/^www\./i, '');
+    return { url: parsed.toString(), host };
+  } catch {
+    return null;
+  }
+}
+
+/** Actionable buttons inside the Event Detail bottom sheet for a community event. */
+function CommunityEventActions({ item, close }: { item: GroupedListItem; close(then?: () => void): void }) {
+  const theme = useTheme();
+  const link = safeEventHref(item.href);
+  // meta format from communityUpdates.handler: [date, "Venue · City, ST", category, source]
+  const location = item.meta.find(m => /·|, [A-Z]{2}\b/.test(m)) ?? item.meta[1] ?? null;
+  const openEvent = () => { if (link) close(() => { void Linking.openURL(link.url); }); };
+  const openDirections = () => {
+    if (!location) return;
+    const q = encodeURIComponent(location.replace(/\s*·\s*/g, ', '));
+    const url = Platform.OS === 'ios' ? `https://maps.apple.com/?q=${q}` : `https://maps.google.com/?q=${q}`;
+    close(() => { void Linking.openURL(url); });
+  };
+  const shareEvent = () => {
+    const lines = [displayTitle(item.title), ...item.meta.slice(0, 2), link?.url].filter(Boolean).join('\n');
+    void Share.share({ message: lines, ...(link ? { url: link.url } : {}) });
+  };
+  return (
+    <View style={styles.tight}>
+      {link ? <Btn theme={theme} wide kind="primary" label={`Open on ${link.host}`} hint="Opens the event page in your browser" onPress={openEvent} /> : null}
+      <View style={styles.rowActions}>
+        {location ? <Btn theme={theme} label="Directions" hint={`Opens maps for ${location}`} onPress={openDirections} /> : null}
+        <Btn theme={theme} label="Share event" onPress={shareEvent} />
+      </View>
+    </View>
+  );
+}
 
 /** Resolve the current task link by ID. A task title or room name cannot identify an appliance. */
 function TaskItem({ home, taskId, before, ...props }: BlockProps & {
@@ -439,6 +479,7 @@ function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, chi
         <TaskItem key={home + ':' + item.id} home={home} taskId={item.id} before={run => sheet.close(run)} {...props} />
       ) : null}
       {item.howTo ? <HowToSteps howTo={item.howTo} /> : null}
+      {item.entityType === 'COMMUNITY_EVENT' ? <CommunityEventActions item={item} close={sheet.close} /> : null}
       {item.warnings?.map(w => <Text key={w} style={[styles.small, { color: theme.caution }]}>{w}</Text>)}
       {forCover ? null : buttons}
       {afterButtons}
@@ -517,8 +558,8 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
   const direct = only?.kind === 'ask' ? only.request : null;
   // An item of the home always opens: its card is there even for someone who can change nothing.
   const card = !!ours && (item.entityType === 'INVENTORY_ITEM' || item.entityType === 'MAINTENANCE_TASK');
-  // A forecast row opens every time: some opening and some not, by the length of their words, read as broken.
-  const opens = !!doc || card || record || item.entityType === 'MAINTENANCE_FORECAST' || (!inline && (actions.length > 0 || long));
+  // A forecast or community event row opens every time so tapping reveals full details and actions.
+  const opens = !!doc || card || record || item.entityType === 'MAINTENANCE_FORECAST' || item.entityType === 'COMMUNITY_EVENT' || (!inline && (actions.length > 0 || long));
   const around = opens && !direct ? [...near, ...shared] : near;
   const details = rowDetails(item, around);
   const tall = !!item.description || details.length > 2 || title.length > 48;
@@ -557,7 +598,7 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
   return (
     <View style={[styles.row, first ? styles.firstRow : { borderColor: theme.border }]}>
       {opens ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : doc ? 'Shows the current record and its file' : card && item.entityType === 'MAINTENANCE_TASK' ? 'Shows task details and any linked item' : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
+        <Pressable accessibilityRole="button" accessibilityLabel={spoken} accessibilityHint={direct ? actions[0].label : doc ? 'Shows the current record and its file' : item.entityType === 'COMMUNITY_EVENT' ? 'Shows event details and link' : card && item.entityType === 'MAINTENANCE_TASK' ? 'Shows task details and any linked item' : card ? 'Shows its warranty, tasks and details' : actions.length ? 'Shows what you can do' : 'Shows all of it'}
           accessibilityState={{ disabled: !!direct && !!props.busy }} disabled={!!direct && !!props.busy} onPress={direct ? () => props.onAsk(direct) : sheet.open}
           style={({ pressed }) => [main, pressed && styles.pressed]}>
           <IconTile name={picture} />{words}<View style={styles.rowEnd}><Icon name="next" size={18} color={theme.muted} /></View>

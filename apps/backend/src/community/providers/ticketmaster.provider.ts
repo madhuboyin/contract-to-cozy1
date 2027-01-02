@@ -113,6 +113,7 @@ export async function fetchTicketmasterEvents(params: {
         source: 'ticketmaster',
         externalId: String(externalId),
         title,
+        description: typeof description === 'string' && description.trim() ? description.trim() : null,
         category,
         externalUrl: String(externalUrl),
         startTime: new Date(start).toISOString(),

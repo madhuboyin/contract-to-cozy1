@@ -14,6 +14,7 @@ export interface CommunityEvent {
   source: CommunityEventSource;
   externalId: string;
   title: string;
+  description?: string | null;
   category?: EventCategory;
   startTime: string; // ISO
   endTime?: string | null;
