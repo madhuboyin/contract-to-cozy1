@@ -150,16 +150,18 @@ export function Actions({ actions, raised, ...props }: { actions?: AskAction[]; 
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const main = actions.filter(a => a.style === 'PRIMARY');
   const rest = actions.filter(a => a.style !== 'PRIMARY');
-  const stackRest = rest.length === 1 || (rest.length === 2 && rest.some(a => a.label.length > 18)) || (rest.length === 3 && rest.some(a => a.label.length > 16));
+  const useHorizontalStrip = rest.length >= 2;
   return (
     <View style={styles.actions}>
       {main.map(action => (
         <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} primary busy={props.busy} onAsk={props.onAsk} />
       ))}
-      {rest.length ? (
-        <View style={stackRest ? styles.actions : styles.wrap}>
-          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact={!stackRest} raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
-        </View>
+      {rest.length === 1 ? (
+        <ChoosingButton key={rest[0].id} action={rest[0]} support={actionSupport(rest[0], context)} raised={raised} busy={props.busy} onAsk={props.onAsk} />
+      ) : useHorizontalStrip ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={styles.actionStripBleed} contentContainerStyle={styles.actionStrip}>
+          {rest.map(action => <ChoosingButton key={action.id} action={action} support={actionSupport(action, context)} compact raised={raised} busy={props.busy} onAsk={props.onAsk} />)}
+        </ScrollView>
       ) : null}
     </View>
   );
@@ -266,10 +268,11 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
     : brandedLine;
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const worded = block.id === 'document-lookup-summary' ? (block.chips ?? []).flatMap(c => { const label = documentWords(c.label); return label ? [{ ...c, label }] : []; }) : block.chips ?? [];
-  const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
+  const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()) && !/^0\s+due\b/i.test(c.label.trim()));
   const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded (?:for this home )?yet|available to classify|currently in negotiation|generated yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
-  const neutralPanel = isEmptyState || (!mark && block.tone !== 'POSITIVE');
+  const neutralPanel = isEmptyState || (block.tone !== 'POSITIVE' && block.tone !== 'CRITICAL');
   const showWarningMark = !!mark && !subject && !isEmptyState;
+  const statusBoardMatch = block.id === 'status-board-summary' ? /(\d+)\s+need action,\s*(\d+)\s+to monitor,\s*(\d+)\s+in good shape/i.exec(displayHeadline) : null;
   const closingBlockerMatch = block.id === 'buyer-closing-day-summary' ? /\b(\d+)\s+blockers?\s+remains?\b/i.exec(displayHeadline) : null;
   const closingItemsMatch = block.id === 'buyer-closing-day-summary' && line ? /\b(\d+)\s+things?\s+(?:is|are)\s+still\s+needed\b/i.exec(line) : null;
   return (
@@ -288,6 +291,23 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
         <Text accessibilityRole="header" accessibilityLabel={full} style={[styles.headline, size, styles.shrink, panel && styles.besideArt, { color: theme.text }]}>{displayHeadline}</Text>
       </View>
       </View>
+      {statusBoardMatch ? (
+        <View style={styles.refiStrip}>
+          {[
+            { label: 'Action', value: statusBoardMatch[1], color: Number(statusBoardMatch[1]) > 0 ? theme.caution : theme.muted },
+            { label: 'Monitor', value: statusBoardMatch[2], color: Number(statusBoardMatch[2]) > 0 ? theme.info : theme.muted },
+            { label: 'Good', value: statusBoardMatch[3], color: Number(statusBoardMatch[3]) > 0 ? theme.positive : theme.muted },
+          ].map(stat => (
+            <View key={stat.label} accessible accessibilityLabel={`${stat.label}: ${stat.value}`} style={[styles.refiStat, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+              <View style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: stat.color }]} />
+                <Text style={[styles.tiny, { color: theme.muted }]}>{stat.label}</Text>
+              </View>
+              <Text style={[styles.refiStatValue, { color: theme.text }]}>{stat.value}</Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
       {line ? <Prose text={line} color={quiet ? theme.muted : theme.text} theme={theme} /> : null}
       {closingBlockerMatch && closingItemsMatch ? (
         <View style={styles.chips}>
@@ -2820,6 +2840,8 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5, fontSize: 13, fontWeight: '600', overflow: 'hidden' },
   actions: { gap: 8, marginTop: 4 },
+  actionStripBleed: { marginHorizontal: -4, flexGrow: 0 },
+  actionStrip: { gap: 8, paddingHorizontal: 4, alignItems: 'center' },
   action: { minHeight: 48, borderRadius: 24, paddingHorizontal: 18, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },
   actionText: { fontSize: 16, fontWeight: '600' },
   section: { gap: 8, marginTop: 2 },

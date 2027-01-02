@@ -155,6 +155,7 @@ export function PropertySelectionCard({ homes, work, onAct, onCheckAgain }: Inte
 export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: InteractionProps & { clarification: NonNullable<DecodedAnswer['clarification']> }) {
   const theme = useTheme();
   const [answer, setAnswer] = useState('');
+  const [typingDetail, setTypingDetail] = useState(clarification.options.length === 0);
   const busy = isBusy(work);
   const isExpired = expired(clarification.expiresAt);
   const choose = (option?: { operationId: string; optionId?: string }) => {
@@ -171,19 +172,23 @@ export function ClarificationCard({ clarification, work, onAct, onCheckAgain }: 
         <PickRow key={option.optionId ?? option.operationId} theme={theme} label={option.label} disabled={busy || isExpired} onPress={() => choose(option)} />
       ))}
       {clarification.allowFreeText ? (
-        <View style={styles.gap}>
-          <TextInput
-            accessibilityLabel="Your answer"
-            placeholder={clarification.options.length ? 'Or type a specific detail' : 'Type your answer'}
-            placeholderTextColor={theme.muted}
-            value={answer} onChangeText={setAnswer} maxLength={500} editable={!busy && !isExpired}
-            onSubmitEditing={() => choose()} returnKeyType="send"
-            style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
-          />
-          {!clarification.options.length || answer.trim().length > 0 ? (
-            <Btn theme={theme} kind="primary" wide label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
-          ) : null}
-        </View>
+        typingDetail ? (
+          <View style={styles.gap}>
+            <TextInput
+              accessibilityLabel="Your answer"
+              placeholder={clarification.options.length ? 'Or type a specific detail' : 'Type your answer'}
+              placeholderTextColor={theme.muted}
+              value={answer} onChangeText={setAnswer} maxLength={500} editable={!busy && !isExpired}
+              onSubmitEditing={() => choose()} returnKeyType="send" autoFocus={clarification.options.length > 0}
+              style={[styles.input, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]}
+            />
+            {!clarification.options.length || answer.trim().length > 0 ? (
+              <Btn theme={theme} kind="primary" wide label="Continue" disabled={busy || isExpired || !answer.trim()} onPress={() => choose()} />
+            ) : null}
+          </View>
+        ) : (
+          <Btn theme={theme} kind="quiet" wide label="Or type a specific detail" disabled={busy || isExpired} onPress={() => setTypingDetail(true)} />
+        )
       ) : null}
       {isExpired
         ? <Text style={[styles.small, { color: theme.caution }]}>This question expired. Ask again to use current records.</Text>

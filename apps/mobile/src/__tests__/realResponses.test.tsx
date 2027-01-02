@@ -65,6 +65,7 @@ test('a clarification: an option sends its own option id; free text sends the an
   expect(screen.getByText('Which furnace do you mean?')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Attic furnace' }));
   expect(onAct).toHaveBeenCalledWith('t1', 'exec-clarify', 'clarifications', { clarificationVersion: 1, optionId: 'attic' });
+  await fireEvent.press(screen.getByRole('button', { name: 'Or type a specific detail' }));
   await fireEvent.changeText(screen.getByLabelText('Your answer'), '  the old one ');
   await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
   expect(onAct).toHaveBeenLastCalledWith('t1', 'exec-clarify', 'clarifications', { clarificationVersion: 1, answer: 'the old one' });

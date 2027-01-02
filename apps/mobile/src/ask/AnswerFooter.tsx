@@ -4,7 +4,7 @@ import { Icon, iconFor, iconTint } from '../ui/Icon';
 import { haptics } from '../ui/haptics';
 import { Sheet, useSheet } from '../ui/Sheet';
 import { Tap } from '../ui/Tap';
-import { HEADING, TOUCH, useTheme } from '../ui/theme';
+import { HEADING, lift, TOUCH, useTheme } from '../ui/theme';
 import { noteNames } from './answerLayout';
 import { BlockView, type BlockProps } from './blocks/Blocks';
 import type { FollowUp, SupportedBlock } from './decode';
@@ -58,10 +58,12 @@ export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[];
       <View style={styles.next}>
         <Text accessibilityRole="header" style={[styles.label, { color: theme.muted }]}>Ask next</Text>
         <Tap accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
-          style={({ pressed }) => [styles.singleCard, { backgroundColor: tint.bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
-          <Icon name={icon} size={22} color={tint.fg} />
-          <Text style={[styles.cardText, styles.singleText, { color: tint.fg }]}>{label}</Text>
-          <Icon name="next" size={18} color={tint.fg} />
+          style={({ pressed }) => [styles.singleCard, { backgroundColor: theme.surface, borderColor: theme.border, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, lift(theme)]}>
+          <View style={[styles.iconChip, { backgroundColor: tint.bg }]}>
+            <Icon name={icon} size={16} color={tint.fg} />
+          </View>
+          <Text style={[styles.cardText, styles.singleText, { color: theme.text }]}>{label}</Text>
+          <Icon name="next" size={18} color={theme.muted} />
         </Tap>
       </View>
     );
@@ -76,9 +78,11 @@ export function AskNext({ followUps, disabled, onAsk }: { followUps: FollowUp[];
           const tint = iconTint(theme, icon);
           return (
             <Tap key={followUp.key} accessibilityRole="button" accessibilityHint="Asks this" accessibilityState={{ disabled }} disabled={disabled} onPress={() => onAsk(followUp.request)}
-              style={({ pressed }) => [styles.card, { backgroundColor: tint.bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }]}>
-              <Icon name={icon} size={22} color={tint.fg} />
-              <Text style={[styles.cardText, { color: tint.fg }]}>{label}</Text>
+              style={({ pressed }) => [styles.card, { backgroundColor: theme.surface, borderColor: theme.border, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 }, lift(theme)]}>
+              <View style={[styles.iconChip, { backgroundColor: tint.bg }]}>
+                <Icon name={icon} size={16} color={tint.fg} />
+              </View>
+              <Text numberOfLines={2} style={[styles.cardText, styles.pillText, { color: theme.text }]}>{label}</Text>
             </Tap>
           );
         })}
@@ -97,9 +101,11 @@ const styles = StyleSheet.create({
   title: { ...HEADING, fontSize: 21, lineHeight: 28 },
   next: { gap: 10, paddingTop: 4 },
   bleed: { marginHorizontal: -16, flexGrow: 0 },
-  cards: { gap: 10, paddingHorizontal: 16 },
-  card: { width: 172, minHeight: 104, borderRadius: 26, padding: 15, gap: 12, justifyContent: 'space-between' },
-  singleCard: { flexDirection: 'row', alignItems: 'center', minHeight: 56, borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
+  cards: { gap: 10, paddingHorizontal: 16, paddingVertical: 4 },
+  card: { flexDirection: 'row', alignItems: 'center', maxWidth: 240, minHeight: 50, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 13, paddingVertical: 10, gap: 10 },
+  singleCard: { flexDirection: 'row', alignItems: 'center', minHeight: 52, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 14, paddingVertical: 10, gap: 10 },
+  iconChip: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  pillText: { flexShrink: 1 },
   singleText: { flex: 1 },
-  cardText: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  cardText: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
 });
