@@ -200,6 +200,8 @@ export function createEndpoints(http: Http) {
       list: async () => (await get<{ properties: Property[] }>('/api/properties')).properties,
       create: async (input: NewPropertyInput) =>
         (await http.request<Property>('/api/properties', { method: 'POST', body: input })).data,
+      enrichmentStatus: (propertyId: string, signal?: AbortSignal) =>
+        get<{ status: string | null; acceptedFactKeys: string[] }>(`/api/properties/${enc(propertyId)}/enrichment-status`, signal),
     },
     /** Matching addresses while typing one. Either call fails when the server has no address service. */
     addresses: {

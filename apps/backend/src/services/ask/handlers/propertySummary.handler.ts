@@ -100,6 +100,11 @@ export function propertyOverviewFactsSentence(property: {
 type OverviewFactProperty = {
   dwellingType: string | null; yearBuilt: number | null; propertySize: number | null; bedrooms: number | null; bathrooms: number | null;
   occupancyStatus?: string | null; occupantsCount?: number | null; heatingType?: string | null; coolingType?: string | null; roofType?: string | null;
+  waterSource?: string | null; sewerSystem?: string | null; primaryHeatingFuel?: string | null;
+  stories?: number | null; hasGarage?: boolean | null; garageSpaces?: number | null;
+  purchasePriceCents?: number | null; purchaseDate?: Date | string | null;
+  hasHoa?: boolean | null; hoaMonthlyCents?: number | null;
+  latestTaxYear?: number | null; annualPropertyTaxCents?: number | null; assessedValueCents?: number | null;
 };
 
 // "Hvac" and "Central Ac" are what the generic title-casing would print for these two enums.
@@ -107,23 +112,58 @@ const OVERVIEW_FACT_LABELS: Record<string, string> = { HVAC: 'HVAC', CENTRAL_AC:
 const overviewEnumValue = (value: string | null | undefined): string | null =>
   value && value !== 'UNKNOWN' ? (OVERVIEW_FACT_LABELS[value] ?? readablePropertyValue(value)) : null;
 
+function formatWholeDollarsFromCents(cents: number | null | undefined): string | null {
+  if (typeof cents !== 'number' || !Number.isFinite(cents) || cents < 0) return null;
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(cents / 100);
+}
+
+function formatPurchaseSummary(priceCents: number | null | undefined, date: Date | string | null | undefined): string | null {
+  const price = formatWholeDollarsFromCents(priceCents);
+  const parsed = date instanceof Date ? date : typeof date === 'string' ? new Date(date) : null;
+  const monthYear = parsed && !Number.isNaN(parsed.getTime())
+    ? new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(parsed)
+    : null;
+  if (price && monthYear) return `${price} (${monthYear})`;
+  return price ?? monthYear;
+}
+
+function formatGarageSummary(hasGarage: boolean | null | undefined, spaces: number | null | undefined): string | null {
+  if (typeof spaces === 'number' && spaces > 0) return `${spaces}-car garage`;
+  if (hasGarage === true) return 'Yes';
+  if (hasGarage === false) return 'No';
+  return null;
+}
+
 /**
  * Compact overview facts for the fact grid (FRD Appendix C.10). Only canonical recorded values are included, so an unrecorded field is
  * simply absent. Occupant count is household-private: it is shown to an owner only (`includeOccupantCount`).
  */
 export function propertyOverviewFactRows(property: OverviewFactProperty, options: { includeOccupantCount?: boolean } = {}) {
   const fact = (id: string, detail: string, recordedValue: string | null) => (recordedValue === null ? null : { id, values: { detail, recordedValue } });
+  const taxYearSuffix = property.latestTaxYear != null ? ` (${property.latestTaxYear})` : '';
+  const assessedDollars = formatWholeDollarsFromCents(property.assessedValueCents);
+  const taxDollars = formatWholeDollarsFromCents(property.annualPropertyTaxCents);
+  const hoaDollars = formatWholeDollarsFromCents(property.hoaMonthlyCents);
   return [
     fact('home-type', 'Home type', overviewEnumValue(property.dwellingType)),
     fact('year-built', 'Year built', property.yearBuilt != null ? String(property.yearBuilt) : null),
     fact('living-area', 'Living area', property.propertySize != null ? `${new Intl.NumberFormat('en-US').format(property.propertySize)} sq ft` : null),
     fact('bedrooms', 'Bedrooms', property.bedrooms != null ? String(property.bedrooms) : null),
     fact('bathrooms', 'Bathrooms', property.bathrooms != null ? readablePropertyValue(property.bathrooms) : null),
+    fact('stories', 'Stories', property.stories != null ? String(property.stories) : null),
     fact('occupancy', 'Occupancy', overviewEnumValue(property.occupancyStatus)),
     options.includeOccupantCount ? fact('occupants', 'Occupants', property.occupantsCount != null ? String(property.occupantsCount) : null) : null,
+    fact('garage', 'Garage', formatGarageSummary(property.hasGarage, property.garageSpaces)),
     fact('heating', 'Heating', overviewEnumValue(property.heatingType)),
+    fact('heating-fuel', 'Heating fuel', property.primaryHeatingFuel?.trim() || null),
     fact('cooling', 'Cooling', overviewEnumValue(property.coolingType)),
     fact('roof', 'Roof', overviewEnumValue(property.roofType)),
+    fact('water-source', 'Water source', overviewEnumValue(property.waterSource)),
+    fact('sewer-system', 'Sewer system', overviewEnumValue(property.sewerSystem)),
+    fact('purchase', 'Last recorded sale', formatPurchaseSummary(property.purchasePriceCents, property.purchaseDate)),
+    fact('hoa', 'HOA dues', hoaDollars ? `${hoaDollars}/mo` : null),
+    fact('assessed-value', 'Assessed value', assessedDollars ? `${assessedDollars}${taxYearSuffix}` : null),
+    fact('property-tax', 'Property tax', taxDollars ? `${taxDollars}/yr${taxYearSuffix}` : null),
   ].filter((row): row is NonNullable<typeof row> => row !== null);
 }
 
@@ -239,7 +279,10 @@ async function propertySummaryResult(userId: string, propertyId: string, message
       select: {
         id: true, name: true, address: true, city: true, state: true, zipCode: true, dwellingType: true,
         propertyUse: true, occupancyStatus: true, propertySize: true, yearBuilt: true, bedrooms: true,
-        bathrooms: true, occupantsCount: true, heatingType: true, coolingType: true, roofType: true, updatedAt: true,
+        bathrooms: true, occupantsCount: true, heatingType: true, coolingType: true, roofType: true,
+        waterSource: true, sewerSystem: true, primaryHeatingFuel: true, stories: true, hasGarage: true,
+        garageSpaces: true, purchasePriceCents: true, purchaseDate: true, hasHoa: true, hoaMonthlyCents: true,
+        latestTaxYear: true, annualPropertyTaxCents: true, assessedValueCents: true, updatedAt: true,
       },
     }),
   ]);

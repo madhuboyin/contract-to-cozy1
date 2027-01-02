@@ -75,6 +75,37 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   // A long name or large text makes the scene taller, so the words never run into the roof.
   const [words, setWords] = useState(0);
   const concierge = useQuery({ queryKey: ['concierge-home', propertyId], queryFn: ({ signal }) => api.ask.conciergeHome(propertyId, signal), staleTime: 0 });
+  // When a home was just added, RentCast public-record enrichment runs asynchronously (~1-3s).
+  // Poll enrichment-status briefly and refresh the porch once public-record facts land so completeness updates live.
+  useEffect(() => {
+    if (!onSetupLater || !online || !api.properties?.enrichmentStatus) return;
+    let cancelled = false;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let attempts = 0;
+    const poll = async () => {
+      if (cancelled || attempts >= 6) return;
+      attempts += 1;
+      try {
+        const res = await api.properties.enrichmentStatus(propertyId, controller.signal);
+        if (cancelled) return;
+        if (res?.status === 'MATCHED') {
+          if (res.acceptedFactKeys?.length) void concierge.refetch();
+          return;
+        }
+        if (res?.status && res.status !== 'PENDING') return;
+      } catch {
+        return;
+      }
+      if (!cancelled && attempts < 6) timer = setTimeout(() => { void poll(); }, 2500);
+    };
+    timer = setTimeout(() => { void poll(); }, 2000);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [propertyId, Boolean(onSetupLater), online]); // eslint-disable-line react-hooks/exhaustive-deps
   // Read again each time Home opens, so a task just finished is not still listed as due. A server without it answers 404: no card.
   const week = useQuery({ queryKey: ['home-week', propertyId], queryFn: ({ signal }) => api.ask.homeWeek(propertyId, signal), staleTime: 0, retry: false });
   const list = concierge.data?.priorityList;
