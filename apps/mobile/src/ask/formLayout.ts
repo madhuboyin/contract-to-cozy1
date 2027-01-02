@@ -54,6 +54,9 @@ export const IN_VIEW: Record<string, string[]> = {
   CAPTURE_EVENT_ADD: ['summary', 'amount', 'providerName', 'inventoryItemId', 'roomId', 'visibility'],
   PROPERTY_TAX_ACTION_DECISION: ['totalAssessedValue', 'taxRatePercent', 'billAmount'],
   PROPERTY_TAX_DOCUMENT_FACTS: ['totalAssessedValue', 'taxRatePercent', 'billAmount'],
+  /** Core loan terms stay visible up front when adding or editing a lender offer. */
+  BUYER_LE_OFFER_ADD: ['loanAmount', 'termYears', 'noteRate', 'issuedDate', 'loanType'],
+  BUYER_LE_DRAFT_EDIT: ['loanAmount', 'termYears', 'noteRate', 'issuedDate', 'loanType'],
 };
 
 /** The same for a record being added or edited. A section the server keeps closed waits as a whole, defaults included. */

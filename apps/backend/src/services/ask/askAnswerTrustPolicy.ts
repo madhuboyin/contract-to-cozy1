@@ -264,14 +264,14 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Lender offer controls on the Loan Estimates answer (FRD v1.352).
   BUYER_LOAN_ESTIMATES: new Set(['buyer-setup-path', 'buyer-le-offer-add', 'buyer-le-revision-start', 'buyer-le-draft-edit', 'buyer-le-confirm', 'buyer-le-select']),
   // Purchase setup controls on the lender offers, inspection and title answers (FRD v1.353).
-  BUYER_INSPECTION_REVIEW: new Set(['buyer-setup-inspection']),
-  BUYER_DISCLOSURE_FUNDS_READINESS: new Set(['buyer-cd-draft-start', 'buyer-cd-draft-edit', 'buyer-cd-confirm', 'buyer-cd-funds-update']),
+  BUYER_INSPECTION_REVIEW: new Set(['buyer-setup-inspection', 'buyer-inspection-add-report']),
+  BUYER_DISCLOSURE_FUNDS_READINESS: new Set(['buyer-cd-draft-start', 'buyer-cd-draft-edit', 'buyer-cd-confirm', 'buyer-cd-funds-update', 'buyer-cd-add-loan-estimate', 'buyer-cd-review-financing']),
   BUYER_CONTRACT_TIMELINE: new Set(['buyer-contract-draft-start', 'buyer-contract-draft-edit', 'buyer-contract-contingency-update', 'buyer-contract-contingency-add', 'buyer-contract-confirm']),
   // What is ready for closing is recorded from the document answer too (FRD 1.706).
   BUYER_DOCUMENT_READINESS: new Set(['buyer-setup-closing-before']),
   // Recording the professional close, on the closing-day readiness answer (FRD v1.461).
   BUYER_CLOSING_DAY_READINESS: new Set(['buyer-closing-day-professional-close', 'buyer-setup-signed-papers', 'buyer-setup-closing-before', 'buyer-setup-closing-at', 'buyer-setup-closing-appointment', 'buyer-setup-title-contact']),
-  BUYER_FINANCING_READINESS: new Set(['closing-lender-condition-add', 'closing-lender-condition-update', 'closing-lender-appraisal', 'closing-lender-underwriting']),
+  BUYER_FINANCING_READINESS: new Set(['closing-lender-condition-add', 'closing-lender-condition-update', 'closing-lender-appraisal', 'closing-lender-underwriting', 'buyer-setup-path', 'buyer-financing-review-loan-estimates']),
   BUYER_TITLE_ESCROW_READINESS: new Set(['closing-title-issue-add', 'closing-title-issue-update', 'buyer-setup-title-contact', 'buyer-setup-title-files']),
   // Final-walkthrough readiness answer: the plan, observation and completion actions and the observation and issue row actions (FRD v1.345).
   BUYER_WALKTHROUGH_READINESS: new Set(['walkthrough-plan', 'walkthrough-observation-add', 'walkthrough-observation-review', 'walkthrough-issue-add', 'walkthrough-issue-update', 'walkthrough-complete']),
@@ -441,9 +441,14 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   BUYER_DEADLINES: new Set(['buyer-task-complete', 'buyer-task-update', 'buyer-task-not-needed']),
   BUYER_TASK_UPDATE: new Set(['buyer-task-update']),
   BUYER_TASK_COMPLETE: new Set(['buyer-task-complete']),
-  BUYER_PLAN_STATUS: new Set(['buyer-task-complete', 'buyer-task-update', 'buyer-task-not-needed']),
+  BUYER_PLAN_STATUS: new Set([
+    'buyer-task-complete', 'buyer-task-update', 'buyer-task-not-needed',
+    'buyer-next-insurance', 'buyer-next-financing', 'buyer-next-inspection', 'buyer-next-contract',
+    'buyer-next-title', 'buyer-next-walkthrough', 'buyer-next-disclosure', 'buyer-next-closing', 'buyer-next-deadlines',
+  ]),
   BUYER_MOVE_STATUS: new Set(['buyer-task-complete', 'buyer-task-update']),
-  BUYER_FINDING_DISPOSITION: new Set(['buyer-classify-0', 'buyer-classify-1', 'buyer-classify-2', 'buyer-classify-3']),
+  BUYER_COST_READINESS: new Set(['buyer-task-update']),
+  BUYER_FINDING_DISPOSITION: new Set(['buyer-classify-0', 'buyer-classify-1', 'buyer-classify-2', 'buyer-classify-3', 'buyer-inspection-add-report']),
 };
 
 /**

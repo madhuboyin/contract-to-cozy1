@@ -145,7 +145,7 @@ function Shell({ sheet, opener, form, scan, title, eyebrow, touched, busy, onAct
           </View>
         </Panel>
       )}
-      <FormSheet visible={open} title={about ? titleWithout(cleanTitle, about.name) : cleanTitle} step={stepOf(form)} onCancel={cancel} onAside={() => setOpen(false)} page={page} pinned={open ? pinned : null} footer={<>{status}{footer}</>}>
+      <FormSheet visible={open} title={about ? titleWithout(cleanTitle, about.name) : cleanTitle} step={stepOf(form)} onCancel={cancel} onAside={() => (touched || beside ? setOpen(false) : drop())} page={page} pinned={open ? pinned : null} footer={<>{status}{footer}</>}>
         {about ? (
           <View accessible accessibilityLabel={[about.name, about.detail].filter(Boolean).join(', ')} style={[styles.about, { backgroundColor: theme.tint }]}>
             <Text style={[styles.settledValue, { color: theme.onTint }]}>{about.name}</Text>

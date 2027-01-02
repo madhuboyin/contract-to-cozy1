@@ -968,14 +968,18 @@ async function buyerMoveStatusResult(userId: string, propertyId: string, message
   }];
   if (open.length) {
     const page = buyerPage(message, open.length);
+    const today = Date.parse(calendarDay(new Date(), getAskPropertyTimezone()));
     blocks.push({
       type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-move-status-tasks', title: 'Open move tasks',
       description: page.caption,
-      sections: [{ id: 'move-tasks', title: 'Move', count: open.length, items: page.rows(open).map((task) => ({
-        id: task.id, title: task.title, entityType: 'BUYER_TASK', actions: task.planStatus === 'ACTIVE' ? buyerTaskItemActions(moveRole) : [], description: moveOwner ? task.description : null,
-        meta: [task.priority === 'NOW' ? 'Now' : task.priority, task.dueAt ? `Due ${humanDate(task.dueAt)}` : null].filter((value): value is string => Boolean(value)),
-        status: task.status, href: null,
-      })) }],
+      sections: [{ id: 'move-tasks', title: 'Move', count: open.length, items: page.rows(open).map((task) => {
+        const overdue = Boolean(task.dueAt && task.dueAt.getTime() < today);
+        return {
+          id: task.id, title: task.title, entityType: 'BUYER_TASK', actions: task.planStatus === 'ACTIVE' ? buyerTaskItemActions(moveRole) : [], description: moveOwner ? task.description : null,
+          meta: [overdue ? 'Overdue' : (task.priority === 'NOW' ? 'Now' : task.priority), task.dueAt ? `Due ${humanDate(task.dueAt)}` : null].filter((value): value is string => Boolean(value)),
+          status: overdue ? 'OVERDUE' : task.status, href: null,
+        };
+      }) }],
       actions: [],
     });
   }
@@ -1015,16 +1019,23 @@ async function buyerFinancingReadinessResult(userId: string, propertyId: string)
     };
   }
   if (readinessData.purchasePath === 'UNKNOWN' || !readinessData.readiness) {
+    const canChoosePath = (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER;
     return {
       status: 'READY_WITH_LIMITATIONS', reasonCode: 'BUYER_FINANCING_NOT_RECORDED',
       blocks: [{
         type: 'SUMMARY', id: 'buyer-financing-unrecorded', title: 'Purchase financing has not been recorded yet',
         body: 'Record whether this purchase is financed or cash, then select a confirmed Loan Estimate to track appraisal and underwriting readiness.',
         tone: 'CAUTION',
-        actions: [{
-          id: 'buyer-financing-review-loan-estimates', label: 'Review loan estimates', message: 'Show my loan estimates',
-          interactionType: 'START_WORKFLOW', operationId: 'BUYER_LOAN_ESTIMATES', style: 'PRIMARY',
-        }],
+        actions: [
+          ...(canChoosePath ? [{
+            id: SETUP_ACTION_IDS.PATH_SET, label: 'Choose how I’m paying', message: SETUP_MESSAGES.PATH_SET,
+            interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'PRIMARY' as const,
+          }] : []),
+          {
+            id: 'buyer-financing-review-loan-estimates', label: 'Review loan estimates', message: 'Show my loan estimates',
+            interactionType: 'START_WORKFLOW' as const, operationId: 'BUYER_LOAN_ESTIMATES' as const, style: (canChoosePath ? 'SECONDARY' : 'PRIMARY') as 'PRIMARY' | 'SECONDARY',
+          },
+        ],
       }],
       suggestions: [],
     };
@@ -1588,7 +1599,14 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
   if (!findings.length) {
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'NO_OPEN_FINDINGS',
-      blocks: [{ type: 'SUMMARY', id: 'buyer-finding-disposition-empty', title: 'No open inspection finding is available to classify', body: 'Confirm an inspection report first, or you’ve already reviewed all available findings.', tone: 'DEFAULT', actions: [] }],
+      blocks: [{
+        type: 'SUMMARY', id: 'buyer-finding-disposition-empty', title: 'No open inspection finding is available to classify',
+        body: 'Confirm an inspection report first, or you’ve already reviewed all available findings.', tone: 'DEFAULT',
+        actions: [{
+          id: 'buyer-inspection-add-report', label: 'Add inspection report', message: 'Show my closing documents',
+          interactionType: 'START_WORKFLOW', operationId: 'BUYER_DOCUMENT_READINESS', style: 'PRIMARY',
+        }],
+      }],
       suggestions: [],
     };
   }

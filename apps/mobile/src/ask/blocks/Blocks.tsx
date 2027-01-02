@@ -270,7 +270,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   return (
     <View style={panel ? [styles.panel, { backgroundColor: isEmptyState ? theme.surface : tint.bg }, isEmptyState && { borderWidth: StyleSheet.hairlineWidth, borderColor: theme.border }] : styles.summary}>
       {panel ? <View style={[styles.panelArt, { backgroundColor: isEmptyState ? theme.subtle : theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
-        <Icon name={showWarningMark ? mark : icon} size={76} color={showWarningMark ? tone : tint.fg} strokeWidth={1.3} /></View> : null}
+        <Icon name={showWarningMark ? mark : icon} size={48} color={showWarningMark ? tone : tint.fg} strokeWidth={1.4} /></View> : null}
       <View style={panel ? styles.panelHead : null}>
       {subject ? (
         <View style={[styles.inline, styles.besideArt]}>
@@ -985,7 +985,8 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   const dupChoose = !!rawAbout && /^choose one\b/i.test(rawAbout.trim()) && !!said?.some(s => /\bchoose one\b/i.test(s));
   const rawDateFilter = !!rawAbout && /^Date filter:.*in [A-Z][a-z]+\/[A-Za-z_ ]+\.?$/i.test(rawAbout.trim());
   const internalHint = !!rawAbout && /^Each choice asks a focused follow-up\b/i.test(rawAbout.trim());
-  const about = rawAbout && !dupChoose && !rawDateFilter && !internalHint ? brandCopy(rawAbout.replace(/^Page 1 of 1\s*·\s*/i, '')) : null;
+  const cleanedAbout = rawAbout ? rawAbout.replace(/^Page 1 of 1(?:\s*·\s*|$)/i, '').trim() : '';
+  const about = cleanedAbout && !dupChoose && !rawDateFilter && !internalHint ? brandCopy(cleanedAbout) : null;
   const split = splitChips(block.filters ?? []);
   const { order } = split;
   // Turning the page is done at the end of what was read, not among the filters.
@@ -1099,9 +1100,28 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
         const rows = section.items.filter(item => item !== firstUp && (!finding || matches(item)));
         if (finding && !rows.length) return null;
         const collapsibleClosing = block.id === 'buyer-closing-day-remaining' && !single;
+        const closingSectionAction = collapsibleClosing ? block.actions.find(a =>
+          (/before/i.test(section.title) && a.id === 'buyer-setup-closing-before') ||
+          (/at closing/i.test(section.title) && a.id === 'buyer-setup-closing-at') ||
+          (/appointment/i.test(section.title) && a.id === 'buyer-setup-closing-appointment') ||
+          (/title|escrow/i.test(section.title) && a.id === 'buyer-setup-title-contact')
+        ) : undefined;
         const limit = section.initialVisibleCount ?? (rooms ? 12 : 5);
         const open = expanded[section.id] ?? false;
-        const items = finding ? rows.map(found) : collapsibleClosing ? (open ? rows : []) : open ? rows : rows.slice(0, limit);
+        const rawItems = finding ? rows.map(found) : collapsibleClosing ? (open ? rows : []) : open ? rows : rows.slice(0, limit);
+        const items: GroupedListItem[] = closingSectionAction?.message && closingSectionAction.operationId
+          ? rawItems.map(item => (item.actions?.length ? item : {
+            ...item,
+            actions: [{
+              id: closingSectionAction.id,
+              label: `Open ${closingSectionAction.label.toLowerCase()}`,
+              message: closingSectionAction.message!,
+              operationId: closingSectionAction.operationId!,
+              interactionType: 'CONVERSATION_CONTINUE',
+              style: 'PRIMARY',
+            }],
+          }))
+          : rawItems;
         const missing = section.count - (section.offset ?? 0) - section.items.length;
         const shared = sharedDetails(section.items);
         return (
@@ -1587,6 +1607,7 @@ function Illustration({ title, children }: { title: string; children: ReactNode 
 export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & BlockProps) {
   const theme = useTheme();
   const [all, setAll] = useState(false);
+  const [showMissing, setShowMissing] = useState(false);
   const [by, setBy] = useState<'month' | 'year'>('month');
   const [open, setOpen] = useState(!FOLDED.has(block.id));
   if (!block.rows.length && !block.actions?.length) return null;
@@ -1598,7 +1619,12 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   const facts = rest.filter(c => c !== amount && c !== kind && !(periods && (c.key === periods.month || c.key === periods.year)));
   // A name and what is recorded for it: a heading like "Recorded value" says nothing, and would be said on every row.
   const plain = block.columns.length === 2 && facts.length === 1 && !sentence && /^(?:recorded )?(?:value|details?|answer)$/i.test(facts[0].label) ? facts[0] : null;
-  const rows = all ? block.rows : block.rows.slice(0, TABLE_SHOWN);
+  const isCandidateCompare = block.id === 'candidate-homes-compare' && rest.length > 1;
+  const isBlankCell = (val: string | undefined) => !val || /^(?:not entered|not recorded|none|unknown|n\/a|—|-)$/i.test(val.trim());
+  const availableRows = isCandidateCompare ? block.rows.filter(r => rest.some(c => !isBlankCell(r.values[c.key]))) : block.rows;
+  const missingRows = isCandidateCompare && availableRows.length ? block.rows.filter(r => rest.every(c => isBlankCell(r.values[c.key]))) : [];
+  const primaryRows = availableRows.length ? availableRows : block.rows;
+  const rows = all ? primaryRows : primaryRows.slice(0, TABLE_SHOWN);
   const hidden = (block.totalCount ?? block.rows.length) - block.rows.length;
   const isRefiTable = block.id === 'refinance-analysis-table' && facts.length === 2;
   const refiStats = isRefiTable ? [
@@ -1681,10 +1707,24 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
           );
         })}
       </View>
-      {block.rows.length > TABLE_SHOWN ? (
+      {primaryRows.length > TABLE_SHOWN ? (
         <Pressable accessibilityRole="button" onPress={() => setAll(v => !v)} style={styles.more}>
-          <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show ${block.rows.length - TABLE_SHOWN} more`}</Text>
+          <Text style={[styles.actionText, { color: theme.brand }]}>{all ? 'Show fewer' : `Show ${primaryRows.length - TABLE_SHOWN} more`}</Text>
         </Pressable>
+      ) : null}
+      {missingRows.length ? (
+        <>
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: showMissing }} onPress={() => setShowMissing(v => !v)} style={styles.more}>
+            <Text style={[styles.small, styles.bold, { color: theme.muted }]}>
+              {showMissing ? 'Hide missing details' : `${missingRows.length} ${missingRows.length === 1 ? 'detail needs' : 'details need'} more information`}
+            </Text>
+          </Pressable>
+          {showMissing ? missingRows.map(row => (
+            <View key={row.id} style={[styles.factLine, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+              <Fact row theme={theme} label={readable(row.values[lead.key] ?? '—')} value="Not entered" />
+            </View>
+          )) : null}
+        </>
       ) : null}
       {hidden > 0 ? <Text style={[styles.small, { color: theme.muted }]}>Showing {block.rows.length} of {block.totalCount}.</Text> : null}
       <Actions actions={block.actions} {...props} />
@@ -2580,8 +2620,8 @@ const styles = StyleSheet.create({
   bold: { fontWeight: '700' },
   flat: { gap: 8 },
   panel: { borderRadius: 30, padding: 20, gap: 12, overflow: 'hidden' },
-  panelArt: { position: 'absolute', right: -26, top: -26, width: 138, height: 138, borderRadius: 69, opacity: 0.62, alignItems: 'center', justifyContent: 'center', paddingRight: 8, paddingTop: 12 },
-  besideArt: { paddingRight: 92 },
+  panelArt: { position: 'absolute', right: -16, top: -16, width: 96, height: 96, borderRadius: 48, opacity: 0.55, alignItems: 'center', justifyContent: 'center', paddingRight: 6, paddingTop: 8 },
+  besideArt: { paddingRight: 64 },
   leadWords: { gap: 6 },
   leadTitle: { ...HEADING, fontSize: 20, lineHeight: 27 },
   dot: { width: 8, height: 8, borderRadius: 4 },
