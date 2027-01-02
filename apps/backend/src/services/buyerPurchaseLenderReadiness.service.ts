@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerPurchaseLenderReadiness } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -140,6 +140,7 @@ export class BuyerPurchaseLenderReadinessService {
     const clearToCloseRecordedByUserId = underwritingStatus === 'USER_RECORDED_CLEAR_TO_CLOSE' ? userId : null;
 
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       if (stored && !existing) {
         await tx.buyerPurchaseLenderCondition.deleteMany({ where: { readinessId: stored.id } });
       }
@@ -186,6 +187,7 @@ export class BuyerPurchaseLenderReadinessService {
     const plan = await this.requireSelectedPlan(propertyId);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const stored = await tx.buyerPurchaseLenderReadiness.findUnique({ where: { propertyId } });
       if (stored && stored.selectedLoanEstimateRevisionId !== plan.selectedLoanEstimateRevisionId) {
         await tx.buyerPurchaseLenderCondition.deleteMany({ where: { readinessId: stored.id } });
@@ -252,6 +254,7 @@ export class BuyerPurchaseLenderReadinessService {
     const status = input.status ?? existing.status;
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerPurchaseLenderCondition.update({
         where: { id: conditionId },
         data: {

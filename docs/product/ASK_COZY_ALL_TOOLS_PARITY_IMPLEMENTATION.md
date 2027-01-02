@@ -4,7 +4,10 @@
 
 The current desktop purchase bar opens the existing property-scoped specialist
 forms inside Ask. This supplements the conversational operations without adding
-a separate mobile flow. Closing announcements now start readiness review.
+a separate mobile flow. Purchase-specific closing announcements start readiness review.
+Recent buyers see moving, costs and handoff actions in the purchase workspace.
+Deadline search and urgency filters apply before paging. Specialist dialogs
+warn before dismissal after form edits.
 See [Home Buyer §13.3](HOME_BUYER_FRD_AND_IMPLEMENTATION_PLAN.md#133-buyer-ask-operations)
 for permissions, task selection, deadlines and cost grouping. Earlier parity
 entries describe the implementation at the time of each review.

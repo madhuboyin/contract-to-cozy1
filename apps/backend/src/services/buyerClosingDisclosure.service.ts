@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerClosingDisclosureRevision, type HouseholdRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -136,14 +136,18 @@ export class BuyerClosingDisclosureService {
     const role = await assertAccess(userId, propertyId);
     await this.context(propertyId);
     await this.assertSourceDocument(propertyId, role, input.sourceDocumentId);
-    let workspace = await prisma.buyerClosingDisclosureWorkspace.findUnique({
-      where: { propertyId }, include: { revisions: { orderBy: { revisionNumber: 'desc' } } },
-    });
-    const draft = workspace?.revisions.find((item) => item.status === 'DRAFT');
-    if (draft) throw new APIError('Resume the existing Closing Disclosure draft before adding a revision.', 409, 'CLOSING_DISCLOSURE_REVISION_CONFLICT');
-    if (!workspace) workspace = await prisma.buyerClosingDisclosureWorkspace.create({ data: { propertyId }, include: { revisions: true } });
-    await prisma.buyerClosingDisclosureRevision.create({
-      data: { ...revisionData(input), workspaceId: workspace.id, revisionNumber: (workspace.revisions[0]?.revisionNumber ?? 0) + 1 },
+    const workspace = await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      let workspace = await tx.buyerClosingDisclosureWorkspace.findUnique({
+        where: { propertyId }, include: { revisions: { orderBy: { revisionNumber: 'desc' } } },
+      });
+      const draft = workspace?.revisions.find((item) => item.status === 'DRAFT');
+      if (draft) throw new APIError('Resume the existing Closing Disclosure draft before adding a revision.', 409, 'CLOSING_DISCLOSURE_REVISION_CONFLICT');
+      if (!workspace) workspace = await tx.buyerClosingDisclosureWorkspace.create({ data: { propertyId }, include: { revisions: true } });
+      await tx.buyerClosingDisclosureRevision.create({
+        data: { ...revisionData(input), workspaceId: workspace.id, revisionNumber: (workspace.revisions[0]?.revisionNumber ?? 0) + 1 },
+      });
+      return workspace;
     });
     await this.reconcile(userId, propertyId, workspace.id);
     return this.get(userId, propertyId);
@@ -153,9 +157,13 @@ export class BuyerClosingDisclosureService {
     const role = await assertAccess(userId, propertyId);
     await this.context(propertyId);
     await this.assertSourceDocument(propertyId, role, input.sourceDocumentId);
-    const revision = await prisma.buyerClosingDisclosureRevision.findFirst({ where: { id: revisionId, workspace: { propertyId }, status: 'DRAFT' } });
-    if (!revision) throw new APIError('Editable Closing Disclosure draft not found.', 404, 'CLOSING_DISCLOSURE_DRAFT_NOT_FOUND');
-    await prisma.buyerClosingDisclosureRevision.update({ where: { id: revisionId }, data: revisionData(input) });
+    const revision = await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      const revision = await tx.buyerClosingDisclosureRevision.findFirst({ where: { id: revisionId, workspace: { propertyId }, status: 'DRAFT' } });
+      if (!revision) throw new APIError('Editable Closing Disclosure draft not found.', 404, 'CLOSING_DISCLOSURE_DRAFT_NOT_FOUND');
+      await tx.buyerClosingDisclosureRevision.update({ where: { id: revisionId }, data: revisionData(input) });
+      return revision;
+    });
     await this.reconcile(userId, propertyId, revision.workspaceId);
     return this.get(userId, propertyId);
   }
@@ -163,16 +171,18 @@ export class BuyerClosingDisclosureService {
   static async confirm(userId: string, propertyId: string, revisionId: string) {
     await assertAccess(userId, propertyId);
     await this.context(propertyId);
-    const revision = await prisma.buyerClosingDisclosureRevision.findFirst({ where: { id: revisionId, workspace: { propertyId } } });
-    if (!revision) throw new APIError('Closing Disclosure revision not found.', 404, 'CLOSING_DISCLOSURE_NOT_FOUND');
-    const missing = CONFIRMATION_FIELDS.filter((field) => revision[field] == null);
-    if (missing.length) throw new APIError(`Complete required Closing Disclosure fields: ${missing.join(', ')}.`, 409, 'CLOSING_DISCLOSURE_INCOMPLETE');
-    const now = new Date();
-    await prisma.$transaction([
-      prisma.buyerClosingDisclosureRevision.updateMany({ where: { workspaceId: revision.workspaceId, status: 'CONFIRMED', id: { not: revisionId } }, data: { status: 'SUPERSEDED' } }),
-      prisma.buyerClosingDisclosureRevision.update({ where: { id: revisionId }, data: { status: 'CONFIRMED', confirmedAt: now, confirmedByUserId: userId } }),
-      prisma.buyerClosingDisclosureWorkspace.update({ where: { id: revision.workspaceId }, data: { currentRevisionId: revisionId } }),
-    ]);
+    const revision = await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      const revision = await tx.buyerClosingDisclosureRevision.findFirst({ where: { id: revisionId, workspace: { propertyId } } });
+      if (!revision) throw new APIError('Closing Disclosure revision not found.', 404, 'CLOSING_DISCLOSURE_NOT_FOUND');
+      const missing = CONFIRMATION_FIELDS.filter((field) => revision[field] == null);
+      if (missing.length) throw new APIError(`Complete required Closing Disclosure fields: ${missing.join(', ')}.`, 409, 'CLOSING_DISCLOSURE_INCOMPLETE');
+      const now = new Date();
+      await tx.buyerClosingDisclosureRevision.updateMany({ where: { workspaceId: revision.workspaceId, status: 'CONFIRMED', id: { not: revisionId } }, data: { status: 'SUPERSEDED' } });
+      await tx.buyerClosingDisclosureRevision.update({ where: { id: revisionId }, data: { status: 'CONFIRMED', confirmedAt: now, confirmedByUserId: userId } });
+      await tx.buyerClosingDisclosureWorkspace.update({ where: { id: revision.workspaceId }, data: { currentRevisionId: revisionId } });
+      return revision;
+    });
     await this.reconcile(userId, propertyId, revision.workspaceId);
     return this.get(userId, propertyId);
   }
@@ -180,18 +190,22 @@ export class BuyerClosingDisclosureService {
   static async updateFundsReadiness(userId: string, propertyId: string, input: BuyerClosingFundsReadinessUpdateInput) {
     await assertAccess(userId, propertyId);
     await this.context(propertyId);
-    const workspace = await prisma.buyerClosingDisclosureWorkspace.findUnique({ where: { propertyId } });
-    if (!workspace) throw new APIError('Save a Closing Disclosure draft before recording funds readiness.', 409, 'CLOSING_DISCLOSURE_REQUIRED');
-    const { questions, fundsExpectedAt, ...fields } = input;
-    await prisma.buyerClosingDisclosureWorkspace.update({
-      where: { id: workspace.id },
-      data: {
-        ...fields,
-        fundsExpectedAt: fundsExpectedAt === undefined ? undefined : fundsExpectedAt ? new Date(fundsExpectedAt) : null,
-        questionsJson: questions === undefined ? undefined : questions,
-        instructionsVerifiedAt: input.instructionsVerified === undefined ? undefined : input.instructionsVerified ? new Date() : null,
-        instructionsVerifiedByUserId: input.instructionsVerified === undefined ? undefined : input.instructionsVerified ? userId : null,
-      },
+    const workspace = await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      const workspace = await tx.buyerClosingDisclosureWorkspace.findUnique({ where: { propertyId } });
+      if (!workspace) throw new APIError('Save a Closing Disclosure draft before recording funds readiness.', 409, 'CLOSING_DISCLOSURE_REQUIRED');
+      const { questions, fundsExpectedAt, ...fields } = input;
+      await tx.buyerClosingDisclosureWorkspace.update({
+        where: { id: workspace.id },
+        data: {
+          ...fields,
+          fundsExpectedAt: fundsExpectedAt === undefined ? undefined : fundsExpectedAt ? new Date(fundsExpectedAt) : null,
+          questionsJson: questions === undefined ? undefined : questions,
+          instructionsVerifiedAt: input.instructionsVerified === undefined ? undefined : input.instructionsVerified ? new Date() : null,
+          instructionsVerifiedByUserId: input.instructionsVerified === undefined ? undefined : input.instructionsVerified ? userId : null,
+        },
+      });
+      return workspace;
     });
     await this.reconcile(userId, propertyId, workspace.id);
     return this.get(userId, propertyId);
@@ -210,6 +224,7 @@ export class BuyerClosingDisclosureService {
     );
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.homeBuyerTask.upsert({
         where: { checklistId_actionKey: { checklistId: plan.checklistId, actionKey: BUYER_ACTION_KEYS.CLOSING_DISCLOSURE_REVIEW } },
         create: { checklistId: plan.checklistId, actionKey: BUYER_ACTION_KEYS.CLOSING_DISCLOSURE_REVIEW, templateKey: BUYER_ACTION_KEYS.CLOSING_DISCLOSURE_REVIEW, title: 'Review the current Closing Disclosure', description: 'Confirm the current revision and compare recorded loan, payment, fee, credit, and cash-to-close figures with the selected Loan Estimate.', phase: 'CLOSING_PREP', priority: 'NOW', taskType: 'DOCUMENT', checklistSection: 'CLOSING_DISCLOSURE_FUNDS', evidenceRequirement: 'OPTIONAL', applicability: 'APPLICABLE', required: true, blocking: true, sourceType: 'SYSTEM', sortOrder: 67, status: confirmed ? 'COMPLETED' : hasProgress ? 'IN_PROGRESS' : 'PENDING', statusReason: confirmed ? 'A current Closing Disclosure revision is confirmed.' : 'Complete and confirm the current Closing Disclosure revision.', completedAt: confirmed?.confirmedAt, completedByUserId: confirmed?.confirmedByUserId, completionMethod: confirmed ? 'USER_ATTESTATION' : null, completionEvidenceJson: confirmed ? { workspaceId, revisionId: confirmed.id, selectedLoanEstimateRevisionId: plan.selectedLoanEstimateRevisionId, disclaimer: 'Buyer-confirmed comparison; no lending, settlement, or legal certification.' } : Prisma.JsonNull },

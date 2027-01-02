@@ -1,4 +1,5 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import type { HouseholdRole } from '@prisma/client';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerClosingDayWorkspace } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -27,10 +28,12 @@ async function assertAccess(userId: string, propertyId: string, minimum: 'VIEWER
 const inactiveStatuses: Array<'COMPLETED' | 'NOT_NEEDED' | 'CANCELLED'> = ['COMPLETED', 'NOT_NEEDED', 'CANCELLED'];
 const itemStatuses = ['keysStatus', 'remotesStatus', 'accessCodesStatus', 'mailboxAccessStatus', 'warrantiesManualsStatus'] as const;
 
-function serialize(workspace: BuyerClosingDayWorkspace | null) {
+export function serializeClosingWorkspace(workspace: BuyerClosingDayWorkspace | null, role: HouseholdRole) {
   if (!workspace) return null;
   return {
     ...workspace,
+    ...(role !== 'OWNER' && { requiredDocuments: [], preparationNotes: null, confirmationNotes: null }),
+    ...(role === 'VIEWER' && { attendees: [], questions: [], professionalClosingConfirmedByUserId: null, lastUpdatedByUserId: null }),
     professionalClosingConfirmedAt: workspace.professionalClosingConfirmedAt?.toISOString() ?? null,
     closeEffectiveAt: workspace.closeEffectiveAt?.toISOString() ?? null,
     createdAt: workspace.createdAt.toISOString(),
@@ -77,7 +80,8 @@ export class BuyerClosingDayService {
         .map(toWorkflowDocumentSummary)[0] ?? null
       : null;
     return {
-      workspace: serialize(workspace),
+      canEditPrivateFields: role === 'OWNER',
+      workspace: serializeClosingWorkspace(workspace, role),
       appointment: title ? {
         scheduledAt: title.closingAppointmentAt?.toISOString() ?? null,
         format: title.closingAppointmentFormat,
@@ -85,9 +89,9 @@ export class BuyerClosingDayService {
         possessionAt: title.possessionAt?.toISOString() ?? null,
         trustedContact: contact,
       } : null,
-      titleBlockingIssues: (title?.issues ?? []).map((issue) => ({ id: issue.id, title: issue.title, status: issue.status, notes: issue.notes })),
-      fundsReadiness: fundsTask ?? null,
-      blockers,
+      titleBlockingIssues: (title?.issues ?? []).map((issue) => ({ id: issue.id, title: issue.title, status: issue.status, notes: role === 'OWNER' ? issue.notes : null })),
+      fundsReadiness: fundsTask && role !== 'OWNER' ? { ...fundsTask, statusReason: null } : fundsTask ?? null,
+      blockers: role === 'OWNER' ? blockers : blockers.map(row => ({ ...row, statusReason: null })),
       signedDocument,
       lifecycle: {
         stage: checklist.stage,
@@ -101,12 +105,15 @@ export class BuyerClosingDayService {
   static async update(userId: string, propertyId: string, input: BuyerClosingDayUpdateInput) {
     const role = await assertAccess(userId, propertyId);
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
-    // The signed closing record is a Home Record id (Documents slice S5b-2), resolved with the caller's role.
+    if (role !== 'OWNER' && (input.requiredDocuments !== undefined || input.preparationNotes !== undefined)) {
+      throw new APIError('Only the owner can edit private closing details.', 403, 'BUYER_PRIVATE_FIELDS');
+    }
     await assertPropertyDocumentsExist(
       { propertyId, role, ids: [input.signedClosingDocumentId] },
       () => new APIError('Signed closing document not found for this property.', 404, 'CLOSING_DAY_DOCUMENT_NOT_FOUND'),
     );
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerClosingDayWorkspace.upsert({
         where: { propertyId },
         create: { checklistId: checklist.id, propertyId, ...input, lastUpdatedByUserId: userId },
@@ -156,6 +163,7 @@ export class BuyerClosingDayService {
     const closedAt = new Date(input.closedAt);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const confirmed = await tx.buyerClosingDayWorkspace.update({
         where: { id: workspace.id },
         data: {

@@ -119,7 +119,7 @@ export function BuyerClosingDayCenter({ propertyId, readOnly }: { propertyId: st
         event.preventDefault(); const form = new FormData(event.currentTarget);
         saveMutation.mutate({
           attendees: lines(form.get('attendees')),
-          requiredDocuments: lines(form.get('requiredDocuments')),
+          ...(data.canEditPrivateFields ? { requiredDocuments: lines(form.get('requiredDocuments')) } : {}),
           questions: lines(form.get('questions')),
           identificationReady: form.has('identificationReady'), requiredDocumentsReady: form.has('requiredDocumentsReady'),
           fundsReadinessReviewed: form.has('fundsReadinessReviewed'), blockersReviewed: form.has('blockersReviewed'), questionsResolved: form.has('questionsResolved'),
@@ -129,12 +129,12 @@ export function BuyerClosingDayCenter({ propertyId, readOnly }: { propertyId: st
           accessCodesStatus: String(form.get('accessCodesStatus')) as BuyerClosingChecklistItemStatus,
           mailboxAccessStatus: String(form.get('mailboxAccessStatus')) as BuyerClosingChecklistItemStatus,
           warrantiesManualsStatus: String(form.get('warrantiesManualsStatus')) as BuyerClosingChecklistItemStatus,
-          preparationNotes: String(form.get('preparationNotes') ?? '').trim() || null,
+          ...(data.canEditPrivateFields ? { preparationNotes: String(form.get('preparationNotes') ?? '').trim() || null } : {}),
         });
       }}>
         <div className="grid gap-3 md:grid-cols-3">
           <label className="space-y-1 text-sm"><span>Attendees (one per line)</span><textarea name="attendees" defaultValue={workspace?.attendees.join('\n') ?? ''} rows={3} disabled={readOnly} className="w-full rounded-md border bg-background p-2" /></label>
-          <label className="space-y-1 text-sm"><span>Required documents (one per line)</span><textarea name="requiredDocuments" defaultValue={workspace?.requiredDocuments.join('\n') ?? ''} rows={3} disabled={readOnly} className="w-full rounded-md border bg-background p-2" /></label>
+          {data.canEditPrivateFields && <label className="space-y-1 text-sm"><span>Required documents (one per line)</span><textarea name="requiredDocuments" defaultValue={workspace?.requiredDocuments.join('\n') ?? ''} rows={3} disabled={readOnly} className="w-full rounded-md border bg-background p-2" /></label>}
           <label className="space-y-1 text-sm"><span>Questions for professionals</span><textarea name="questions" defaultValue={workspace?.questions.join('\n') ?? ''} rows={3} disabled={readOnly} className="w-full rounded-md border bg-background p-2" /></label>
         </div>
         <div className="grid gap-2 md:grid-cols-3">
@@ -153,7 +153,7 @@ export function BuyerClosingDayCenter({ propertyId, readOnly }: { propertyId: st
           <StatusField name="warrantiesManualsStatus" label="Warranties and manuals" value={workspace?.warrantiesManualsStatus ?? 'UNKNOWN'} disabled={readOnly} />
         </div>
         <div className="space-y-2 rounded-lg border border-dashed bg-background p-3"><p className="text-sm font-medium">Signed closing record</p><Input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={readOnly} onChange={(event) => setSignedFile(event.target.files?.[0] ?? null)} />{data.signedDocument && <p className="text-xs text-muted-foreground">Saved: {data.signedDocument.name}</p>}<p className="text-xs text-muted-foreground">Store the record only—ContractToCozy does not interpret signatures or legal effect.</p></div>
-        <label className="space-y-1 text-sm"><span>Preparation notes</span><textarea name="preparationNotes" defaultValue={workspace?.preparationNotes ?? ''} rows={3} disabled={readOnly} className="w-full rounded-md border bg-background p-2" /></label>
+          {data.canEditPrivateFields && <label className="space-y-1 text-sm"><span>Preparation notes</span><textarea name="preparationNotes" defaultValue={workspace?.preparationNotes ?? ''} rows={3} disabled={readOnly} className="w-full rounded-md border bg-background p-2" /></label>}
         <Button type="submit" disabled={readOnly || saveMutation.isPending}>{saveMutation.isPending ? 'Saving…' : 'Save Closing Day preparation'}</Button>
       </form>}
 

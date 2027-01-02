@@ -1955,7 +1955,7 @@ export function resolveAskOperation(message: string): AskOperationResolution {
   if (buyerDisclosureFundsReadinessPattern.test(message)) {
     return resolved('BUYER_DISCLOSURE_FUNDS_READINESS', 0.95, 'DET_BUYER_DISCLOSURE_FUNDS_READINESS_01');
   }
-  if (buyerClosingDayReadinessPattern.test(message) || /^(?:we|i) (?:just )?closed (?:today|yesterday)[.!]?$/i.test(message.trim())) {
+  if (buyerClosingDayReadinessPattern.test(message) || /^(?:we|i) (?:just )?closed on (?:my|our|the) (?:home|house|purchase)(?: today| yesterday)?[.!]?$/i.test(message.trim()) || /^we closed today[.!]?$/i.test(message.trim())) {
     return resolved('BUYER_CLOSING_DAY_READINESS', 0.95, 'DET_BUYER_CLOSING_DAY_READINESS_01');
   }
   if (buyerFindingDispositionPattern.test(message)) {

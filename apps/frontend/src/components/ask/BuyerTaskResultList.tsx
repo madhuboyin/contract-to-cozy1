@@ -186,13 +186,17 @@ export function BuyerTaskResultList({ block, propertyId, disabled, onFilter, onA
   link: (href: string, label: ReactNode) => ReactNode;
 }) {
   const controls = useContext(ResultViewContext);
-  const [query, setQuery] = useState('');
+  const serverFilter = block.filters.find(filter => filter.active && filter.id.startsWith('urgency-'));
+  const [base, applied = ''] = serverFilter?.message.split(' · search ') ?? [];
+  const [query, setQuery] = useState(applied);
+  useEffect(() => { setQuery(applied); }, [applied]);
   const [limit, setLimit] = useState(20);
-  const [scope, setScope] = useState('All');
+
   const sections = block.sections.map(section => {
     const matches = section.items.filter(item => {
+      if (base) return true;
       if (!item.title.toLowerCase().includes(query.trim().toLowerCase())) return false;
-      return scope === 'All' || item.meta.includes(scope);
+      return true;
     });
     return { ...section, items: matches.slice(0, limit), matches: matches.length };
   });
@@ -214,20 +218,22 @@ export function BuyerTaskResultList({ block, propertyId, disabled, onFilter, onA
     <div className="border-b border-slate-100 p-4">
       <h3 className="font-semibold text-slate-950">{block.title}</h3>
       {block.description && <p className="mt-1 text-xs text-slate-500">{block.description}</p>}
-      {onFilter && block.filters.length > 0 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filter deadlines by phase">
+      {onFilter && block.filters.length > 0 && <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label={serverFilter ? "Filter deadlines by phase and urgency" : "Browse results"}>
         {block.filters.map((filter) => <button key={filter.id} type="button" disabled={disabled || filter.active} aria-pressed={filter.active}
           onClick={() => onFilter(filter.message)} className={cn('min-h-10 rounded-full border px-3 py-1 text-xs font-semibold disabled:opacity-60', filter.active ? 'bg-teal-700 text-white' : 'bg-white text-slate-700')}>{filter.label}</button>)}
       </div>}
     </div>
     <div className="flex flex-wrap gap-2 p-3">
-      <input type="search" className="min-h-10 rounded-lg border px-3" aria-label="Search these results" placeholder="Search these results" value={query} onChange={event => setQuery(event.target.value)} />
-      {block.id === 'buyer-deadlines-list' && <div role="group" aria-label="Task urgency on this page" className="flex flex-wrap gap-2">
-        {['All','Overdue','Next 7 days','Blocks closing'].map(name => <button type="button" key={name} aria-pressed={scope === name}
-          className={cn('min-h-10 rounded-lg border px-3 text-sm', scope === name && 'bg-teal-800 text-white')}
-          onClick={() => setScope(name)}>{name === 'All' ? 'Any urgency' : name === 'Blocks closing' ? 'Blocking closing' : name}</button>)}
-      </div>}
+      {base && onFilter ? <form className="flex flex-wrap gap-2" onSubmit={event => {
+        event.preventDefault();
+        onFilter(base + (query.trim() ? ' · search ' + query.trim() : ''));
+      }}>
+        <input type="search" className="min-h-10 rounded-lg border px-3" maxLength={100} aria-label="Search all deadlines" placeholder="Search all deadlines" value={query} onChange={event => setQuery(event.target.value)} />
+        <button type="submit" disabled={disabled} className="rounded-lg bg-teal-800 px-3 text-white">Search</button>
+        {applied && <button type="button" disabled={disabled} onClick={() => onFilter(base)}>Clear search</button>}
+      </form> : <input type="search" className="min-h-10 rounded-lg border px-3" aria-label="Search these results" placeholder="Search these results" value={query} onChange={event => setQuery(event.target.value)} />}
     </div>
-    {!sections.some(section => section.matches) && <p role="status" className="p-3">No matches on this page. Change filters or try another page.</p>}
+    {!sections.some(section => section.matches) && <p role="status" className="p-3">No matches. Try changing the search or filters.</p>}
     {sections.map((section) => <div key={section.id} className="border-b border-slate-100 p-4">
       <h4 className="font-semibold">{section.title} · {section.count}</h4>
       {section.items.length < section.count && <p className="mt-1 text-sm text-slate-600">Showing {section.items.length} of {section.count}</p>}

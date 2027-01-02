@@ -34,7 +34,7 @@ const definition: SkillContextProviderDefinition<BuyerPlanContext> = {
       data: {
         propertyId,
         presentationMode: presentation.presentationMode,
-        overview, deadlineTotals,
+        overview, deadlineTotals, ownership: presentation.recentOwner?.journey,
         contextVersion,
       },
       observedAt: null,

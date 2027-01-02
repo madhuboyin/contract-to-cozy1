@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerTitleEscrowWorkspace, type HouseholdRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -128,6 +128,7 @@ export class BuyerTitleEscrowService {
     ]);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       let responsibleContactId = existing?.responsibleContactId ?? null;
       if (input.contact === null) {
         responsibleContactId = null;
@@ -199,6 +200,7 @@ export class BuyerTitleEscrowService {
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerTitleEscrowWorkspace.upsert({
         where: { propertyId },
         create: { checklistId: checklist.id, propertyId, lastUpdatedByUserId: userId },
@@ -234,6 +236,7 @@ export class BuyerTitleEscrowService {
     const status = input.status ?? issue.status;
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerTitleEscrowIssue.update({
         where: { id: issueId },
         data: {

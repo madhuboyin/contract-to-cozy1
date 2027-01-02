@@ -1193,13 +1193,22 @@ and confirmation controls. No mobile client changes are part of this desktop wor
 * A paused, cancelled, archived or handed-off plan cannot accept ordinary task
   edits. Check live permissions and lifecycle again at write time. Task notes,
   descriptions, estimates and booking details are owner-only. A collaborator may
-  see whether an estimate exists.
+  see whether an estimate exists. Closing preparation and confirmation notes
+  and required document labels are private to the owner. Contributor saves
+  must preserve these fields. Specialist writes lock the checklist and check
+  its status in the transaction. Professional close requires an active plan.
+* After closing, use the recent-owner journey for purchase status, moving,
+  first-90-day costs and handoff. Keep established homeowner prompts separate.
+  Page long task choices, findings, moving lists and cost details. Preserve
+  the proposed action when choosing a match. A conflicting inspection system
+  requires explicit selection. Resolve task pronouns only within the current
+  property and conversation when a single task is selected.
 * Inspect a selected task in its property and clear the selection when the detail
   closes. An ambiguous change must preserve the requested edit for review.
   An unmatched finding requires selection even if only one finding exists.
 * Deadlines include ordinary upcoming tasks. The result keeps phase filters on
   empty views and pages task groups in sets of 20. Search and urgency controls
-  apply to the displayed page. Calendar days retain their date. Appointment and
+  apply across the matching tasks and milestones before pagination. Calendar days retain their date. Appointment and
   contingency inputs use device-local time and show property time on review.
 * The near-term estimate includes open applicable purchase work through 90 days
   after target closing (90 days from today if unset). Later and unscheduled costs

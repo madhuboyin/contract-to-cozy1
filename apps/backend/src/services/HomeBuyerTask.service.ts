@@ -914,7 +914,9 @@ export class HomeBuyerTaskService {
       },
     });
     if (!checklist) throw new Error('Buyer plan not found.');
-    return { ...checklist, tasks: checklist.tasks.map(task => this.visibleTask(task, accessRole === 'OWNER')) };
+    return { ...checklist,
+      milestones: accessRole === 'OWNER' ? checklist.milestones : checklist.milestones.map(row => ({ ...row, notes: null })),
+      tasks: checklist.tasks.map(task => this.visibleTask(task, accessRole === 'OWNER')) };
   }
 
   /** Read-only applicability evaluation and exact before/after checklist delta. */

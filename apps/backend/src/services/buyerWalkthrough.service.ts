@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type HouseholdRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -104,6 +104,7 @@ export class BuyerWalkthroughService {
     const existing = await prisma.buyerWalkthroughWorkspace.findUnique({ where: { propertyId } });
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerWalkthroughWorkspace.upsert({
         where: { propertyId },
         create: {
@@ -132,6 +133,7 @@ export class BuyerWalkthroughService {
     await this.assertDocuments(propertyId, role, [input.evidenceDocumentId]);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerWalkthroughWorkspace.upsert({ where: { propertyId }, create: { checklistId: checklist.id, propertyId, startedAt: now, lastUpdatedByUserId: userId }, update: { completedAt: null, completedByUserId: null, lastUpdatedByUserId: userId } });
       await tx.buyerWalkthroughObservation.create({ data: { workspaceId: workspace.id, propertyId, ...input, recordedByUserId: userId, lastUpdatedByUserId: userId } });
       await this.reconcile(tx, workspace.id, checklist.id, userId, now);
@@ -146,6 +148,7 @@ export class BuyerWalkthroughService {
     if (!observation) throw new APIError('Walkthrough observation not found.', 404, 'BUYER_WALKTHROUGH_OBSERVATION_NOT_FOUND');
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerWalkthroughObservation.update({ where: { id: observationId }, data: { ...input, lastUpdatedByUserId: userId } });
       const workspace = await tx.buyerWalkthroughWorkspace.update({ where: { id: observation.workspaceId }, data: { completedAt: null, completedByUserId: null, lastUpdatedByUserId: userId } });
       await this.reconcile(tx, workspace.id, workspace.checklistId, userId, now);
@@ -160,6 +163,7 @@ export class BuyerWalkthroughService {
     await this.assertLinks(propertyId, input);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerWalkthroughWorkspace.upsert({ where: { propertyId }, create: { checklistId: checklist.id, propertyId, startedAt: now, lastUpdatedByUserId: userId }, update: { completedAt: null, completedByUserId: null, lastUpdatedByUserId: userId } });
       if (input.sourceObservationId) {
         const observation = await tx.buyerWalkthroughObservation.findFirst({ where: { id: input.sourceObservationId, workspaceId: workspace.id } });
@@ -179,6 +183,7 @@ export class BuyerWalkthroughService {
     const status = input.status ?? issue.status;
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerWalkthroughIssue.update({
         where: { id: issueId },
         data: {
@@ -205,6 +210,7 @@ export class BuyerWalkthroughService {
     if (workspace.completedAt) return this.get(userId, propertyId);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const updated = await tx.buyerWalkthroughWorkspace.update({ where: { id: workspace.id }, data: { completedAt: now, completedByUserId: userId, lastUpdatedByUserId: userId } });
       await this.reconcile(tx, updated.id, updated.checklistId, userId, now);
     });

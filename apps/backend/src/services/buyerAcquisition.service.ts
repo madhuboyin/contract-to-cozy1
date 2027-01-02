@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import {
   BuyerFindingDisposition,
   BuyerPlanPhase,
@@ -143,7 +143,7 @@ export class BuyerAcquisitionService {
     const claimed = await tx.homeBuyerChecklist.updateMany({
       where: {
         id: checklistId,
-        status: { in: ['ACTIVE', 'PAUSED'] },
+        status: 'ACTIVE',
         stage: 'CLOSING_PREP',
         cancelledAt: null,
         ownershipStartedAt: null,
@@ -286,6 +286,7 @@ export class BuyerAcquisitionService {
     if (input.stage) assertBuyerJourneyStageTransition(plan.stage, input.stage);
 
     const updated = await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const checklist = await tx.homeBuyerChecklist.update({
         where: { id: plan.id },
         data: {
@@ -477,6 +478,7 @@ export class BuyerAcquisitionService {
     const anchor = checklist.targetCloseDate ?? checklist.planStartDate;
 
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const savedPlan = await tx.buyerPurchaseFinancingPlan.upsert({
         where: { propertyId },
         create: {
@@ -664,6 +666,7 @@ export class BuyerAcquisitionService {
       ? existing?.reinspectionProofDocumentId ?? null
       : input.reinspectionProofDocumentId;
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const savedPlan = await tx.buyerInspectionPlan.upsert({
         where: { propertyId },
         create: {
@@ -1037,6 +1040,7 @@ export class BuyerAcquisitionService {
     const dismissed = input.disposition === 'DISMISSED';
     const verifiedFact = input.disposition === 'VERIFIED_FACT';
     const updated = await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const now = new Date();
       const linkedJourneyIds = Array.from(new Set([
         finding.buyerGuidanceJourneyId,

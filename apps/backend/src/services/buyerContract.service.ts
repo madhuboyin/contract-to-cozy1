@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type HouseholdRole, type BuyerContractRevision } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -144,19 +144,22 @@ export class BuyerContractService {
     const role = await assertAccess(userId, propertyId);
     await this.assertDocuments(propertyId, role, input);
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
-    const workspace = await prisma.buyerContractWorkspace.upsert({
-      where: { propertyId }, create: { propertyId, checklistId: checklist.id }, update: {},
-      include: { revisions: { orderBy: { revisionNumber: 'desc' } } },
-    });
-    if (workspace.revisions.some((item) => item.status === 'DRAFT')) {
-      throw new APIError('Resume the existing contract draft before adding a revision.', 409, 'BUYER_CONTRACT_REVISION_CONFLICT');
-    }
-    await prisma.buyerContractRevision.create({
-      data: {
-        ...revisionData(input), workspaceId: workspace.id,
-        revisionNumber: (workspace.revisions[0]?.revisionNumber ?? 0) + 1,
-        contingencies: { create: input.contingencies.map((item) => contingencyData(propertyId, item)) },
-      },
+    await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      const workspace = await tx.buyerContractWorkspace.upsert({
+        where: { propertyId }, create: { propertyId, checklistId: checklist.id }, update: {},
+        include: { revisions: { orderBy: { revisionNumber: 'desc' } } },
+      });
+      if (workspace.revisions.some((item) => item.status === 'DRAFT')) {
+        throw new APIError('Resume the existing contract draft before adding a revision.', 409, 'BUYER_CONTRACT_REVISION_CONFLICT');
+      }
+      await tx.buyerContractRevision.create({
+        data: {
+          ...revisionData(input), workspaceId: workspace.id,
+          revisionNumber: (workspace.revisions[0]?.revisionNumber ?? 0) + 1,
+          contingencies: { create: input.contingencies.map((item) => contingencyData(propertyId, item)) },
+        },
+      });
     });
     return this.get(userId, propertyId);
   }
@@ -167,6 +170,7 @@ export class BuyerContractService {
     const revision = await prisma.buyerContractRevision.findFirst({ where: { id: revisionId, status: 'DRAFT', workspace: { propertyId } } });
     if (!revision) throw new APIError('Editable contract draft not found.', 404, 'BUYER_CONTRACT_DRAFT_NOT_FOUND');
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerContractRevision.update({ where: { id: revisionId }, data: revisionData(input) });
       if (input.contingencies !== undefined) {
         await tx.buyerContractContingency.deleteMany({ where: { revisionId } });
@@ -199,6 +203,7 @@ export class BuyerContractService {
       : null;
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerContractRevision.updateMany({ where: { workspaceId: revision.workspaceId, status: 'CONFIRMED', id: { not: revisionId } }, data: { status: 'SUPERSEDED' } });
       await tx.buyerContractFieldConfirmation.deleteMany({ where: { revisionId } });
       await tx.buyerContractFieldConfirmation.createMany({ data: input.fieldConfirmations.map((item) => ({ ...item, revisionId, confirmedAt: now, confirmedByUserId: userId })) });

@@ -9,9 +9,10 @@ import { askServiceIsPaused, draftStorageKey, newId, updateAskLocation, type Ask
 // Sending a question: the request, its stale-answer guards, restoring the text on failure, stopping a request and
 // bringing an earlier question back to edit. Moved out of AskWorkspace unchanged (P2, FRD v1.107). The refs are shared
 // with result refresh, so the workspace owns them and passes them in.
-export function useAskRequest({ sessionId, loading, executions, selectedPropertyId, lifecycleMode, mode, launchSurface, launchCapabilityId, launchRecord, safeBackTo, requests, inFlight, stoppedRequests, deniedProperties, activeSessionRef, textareaRef, setInput, setError, setNotice, setLoading, setServiceUnavailable, setExecutions, setJustUpdatedExecutionId, setRecentSessionsEpoch }: {
+export function useAskRequest({ activePurchaseId, sessionId, loading, executions, selectedPropertyId, lifecycleMode, mode, launchSurface, launchCapabilityId, launchRecord, safeBackTo, requests, inFlight, stoppedRequests, deniedProperties, activeSessionRef, textareaRef, setInput, setError, setNotice, setLoading, setServiceUnavailable, setExecutions, setJustUpdatedExecutionId, setRecentSessionsEpoch }: {
   sessionId: string;
   loading: boolean;
+  activePurchaseId?: string | null;
   executions: AskExecutionResponse[];
   selectedPropertyId: string | undefined;
   lifecycleMode?: 'PROSPECTIVE_BUYER' | null;
@@ -63,7 +64,13 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
     // being appended into that new, unrelated transcript. activeSessionRef
     // already tracks "the current live session" for exactly this kind of
     // check elsewhere in this component.
-    if (!promptContext && /\b(?:this|that|selected) task\b/i.test(message)) {
+    if (!promptContext && activePurchaseId && selectedPropertyId === activePurchaseId
+        && /^(?:we|i) (?:just )?closed (?:today|yesterday)[.!]?$/i.test(message)) {
+      promptContext = { propertyId: activePurchaseId, operationId: 'BUYER_CLOSING_DAY_READINESS' };
+    }
+    const explicitTask = /\b(?:this|that|selected) task\b/i.test(message);
+    const contextualBuyer = /^(?:please )?(?:(?:can|could|would) you )?(?:(?:who|what|why|how|when|is|does)\b.*\b(?:it|this|that)(?: due| important| assigned| matter| mean| involve| cost| take| to| for| now| needed)*[?.! ]*|(?:move|reschedule|assign|reassign|unassign|delay|complete|finish|mark|postpone) (?:it|this|that)(?: (?:to|until|as|done|complete)\b.*)?[?.! ]*)$/i.test(message);
+    if (!promptContext && (explicitTask || contextualBuyer)) {
       const selected = executions.filter((item) => item.viewState && !executions.some((other) => other.continuesExecutionId === item.executionId))
         .map((item) => ({ item, view: readResultView(window.sessionStorage, resultViewKey(item.sessionId, item.property?.id ?? 'general', item.viewState!.resultId)) }))
         .filter(({ view }) => view.selectedTaskId);
@@ -72,14 +79,15 @@ export function useAskRequest({ sessionId, loading, executions, selectedProperty
         const entityId = view.selectedTaskId!;
         const buyer = item.blocks?.some(block => block.type === 'GROUPED_LIST'
           && block.sections.some(section => section.items.some(row => row.entityType === 'BUYER_TASK' && row.id === entityId)));
-        if (buyer && item.property?.id === selectedPropertyId) {
+        if (buyer && item.property?.id === selectedPropertyId && item.sessionId === requestedSessionId
+            && (explicitTask || executions.at(-1)?.executionId === item.executionId)) {
           const command = message.replace(/^(?:please )?(?:(?:can|could|would) you (?:please )?)?/i, '');
           let operationId: string | undefined;
           if (/^(?:reschedule|assign|reassign|unassign|move|postpone|delay)\b/i.test(command)) operationId = 'BUYER_TASK_UPDATE';
           else if (/^(?:complete|finish)\b|^mark\b.*\b(?:complete|completed|done)\b/i.test(command)) operationId = 'BUYER_TASK_COMPLETE';
           else if (/^(?:who|what|when|why|how|explain|show|tell|does|is)\b/i.test(command)) operationId = 'BUYER_PLAN_STATUS';
           promptContext = { sourceExecutionId: item.executionId, entityType: 'BUYER_TASK', entityId, operationId };
-        } else if (!buyer && item.operation?.id !== 'BUYER_DEADLINES') {
+        } else if (explicitTask && !buyer && item.operation?.id !== 'BUYER_DEADLINES') {
           promptContext = { sourceExecutionId: item.executionId, entityType: 'MAINTENANCE_TASK', entityId };
         }
       }

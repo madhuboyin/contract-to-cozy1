@@ -259,3 +259,32 @@ it('carries the property and exact buyer task into the initial read only', async
   await act(async () => { await hook.result.current.ask(message); });
   expect(create.mock.calls[0][0]).toMatchObject({ propertyId: 'p1', launchContext: { operationId: 'BUYER_PLAN_STATUS', entityType: 'BUYER_TASK', entityId: 'insurance' } });
 });
+
+it.each([
+  ['Who owns this?', 'BUYER_PLAN_STATUS'],
+  ['When is it due?', 'BUYER_PLAN_STATUS'],
+  ['Why is this important?', 'BUYER_PLAN_STATUS'],
+  ['Move it to Friday', 'BUYER_TASK_UPDATE'],
+  ['Assign it to Alex', 'BUYER_TASK_UPDATE'],
+])('resolves %s only for the current selected purchase task', async (message, operationId) => {
+  create.mockClear().mockImplementation(() => ok(exec('e2')));
+  const source = exec('e1', { operation: { id: 'BUYER_DEADLINES' }, viewState: { resultId: 'selected' },
+    blocks: [{ type: 'GROUPED_LIST', sections: [{ items: [{ id: 'buyer', entityType: 'BUYER_TASK' }] }] }] });
+  writeResultView(window.sessionStorage, resultViewKey('s1', 'p1', 'selected'), { ...EMPTY_RESULT_VIEW, selectedTaskId: 'buyer' });
+  const { hook } = setup({ executions: [source] });
+  await act(async () => { await hook.result.current.ask(message); });
+  expect(create.mock.calls[0][0].launchContext).toMatchObject({ entityId: 'buyer', operationId });
+  const later = setup({ executions: [source, exec('homeowner')] });
+  await act(async () => { await later.hook.result.current.ask(message); });
+  expect(create.mock.calls[1][0].launchContext.entityId).toBeUndefined();
+});
+
+it('scopes an ambiguous closing announcement to the selected active purchase', async () => {
+  create.mockClear().mockImplementation(() => ok(exec('e2')));
+  for (const activePurchaseId of ['p1', null]) {
+    const { hook } = setup({ activePurchaseId });
+    await act(async () => { await hook.result.current.ask('I closed yesterday'); });
+  }
+  expect(create.mock.calls[0][0].launchContext.operationId).toBe('BUYER_CLOSING_DAY_READINESS');
+  expect(create.mock.calls[1][0].launchContext.operationId).toBeUndefined();
+});

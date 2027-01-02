@@ -1579,7 +1579,7 @@ const DeclaredListBlock: AskBlockRenderer<'GROUPED_LIST'> = (props) => {
       link={(href, label) => <AskContextLink href={href}>{label}</AskContextLink>} />;
   }
   // Buyer-closing capability-card slice (FRD v1.46): blocking tasks open inline, with Mark complete while open.
-  if (rendererId === 'buyer-deadlines-list' || rendererId === 'buyer-task-update-options' || block.id === 'buyer-move-status-tasks' || block.id === 'buyer-finding-disposition-select') {
+  if (rendererId === 'buyer-deadlines-list' || rendererId === 'buyer-task-update-options' || block.id === 'buyer-cost-items' || block.id === 'buyer-move-status-tasks' || block.id === 'buyer-finding-disposition-select') {
     return <NotedBuyerTaskResultList block={block} propertyId={propertyId} disabled={itemActionsDisabled} onFilter={onFilterClick} onAction={onItemAction} onAccessLost={onAccessLost}
       link={(href, label) => <AskContextLink href={href}>{label}</AskContextLink>} />;
   }

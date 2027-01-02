@@ -3815,6 +3815,7 @@ export interface BuyerClosingDayInput {
 }
 
 export interface BuyerClosingDayWorkspaceResponse {
+  canEditPrivateFields: boolean;
   workspace: null | Required<Omit<BuyerClosingDayInput, 'signedClosingDocumentId' | 'preparationNotes'>> & {
     id: string;
     checklistId: string;

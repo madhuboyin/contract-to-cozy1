@@ -266,7 +266,7 @@ test('ordinary upcoming tasks are paged and never disclose owner notes', async (
 });
 
 test('closing announcements route to readiness and keep the review step', () => {
-  for (const message of ['We closed today', 'I closed yesterday']) {
+  for (const message of ['We closed today', 'I closed on my purchase yesterday']) {
     assert.equal(resolveAskRoutingCascade(message, { localRoutingEnabled: true }).operation.operationId, 'BUYER_CLOSING_DAY_READINESS');
   }
 });
@@ -309,4 +309,74 @@ test('task writes recheck the plan after a previously valid review', async () =>
     assert.equal(current.editable, false);
   }
   assert.equal(writes, 0);
+});
+
+test('post-close status, moving and costs use the actual ownership window', async () => {
+  HomeBuyerTaskService.getClosingHomePresentation = async () => ({ presentationMode: 'RECENT_OWNER', overview: null,
+    recentOwner: { journey: { stage: 'MOVE_IN', ownershipStartedAt: '2026-01-01T00:00:00Z', progress: { percent: 20 } } } });
+  propertyAccess.resolvePropertyAccess = async () => ({ role: 'OWNER' });
+  tasks = [task('move', { phase: 'MOVE_IN', taskType: 'MOVE', estimatedCostCents: 15000, planStatus: 'ACTIVE' }),
+    task('later', { phase: 'DAYS_31_TO_90', dueAt: new Date('2026-05-01'), estimatedCostCents: 90000 })];
+  for (const id of ['BUYER_PLAN_STATUS', 'BUYER_MOVE_STATUS', 'BUYER_COST_READINESS']) {
+    const answer = await capabilityInvoke(id, { userId: 'u1', propertyId: 'p1', message: 'Show me my progress' });
+    assert.equal(answer.status, 'ANSWERED');
+    assert.ok(JSON.stringify(answer).includes('Task move'));
+    if (id === 'BUYER_COST_READINESS') assert.ok(answer.blocks[0].title.includes('$150 '));
+  }
+});
+
+test('closing details are private without hiding shared readiness', () => {
+  const { serializeClosingWorkspace } = require('../../src/services/buyerClosingDay.service.ts');
+  const workspace = { createdAt: new Date(), updatedAt: new Date(), requiredDocuments: ['private file'],
+    confirmationNotes: 'private note', preparationNotes: 'private details', requiredDocumentsReady: true };
+  for (const role of ['VIEWER', 'CONTRIBUTOR', 'OWNER']) {
+    const view = serializeClosingWorkspace(workspace, role);
+    assert.equal(view.requiredDocumentsReady, true);
+    assert.equal(JSON.stringify(view).includes('private'), role === 'OWNER');
+  }
+});
+
+test('a pause between review and the final write rejects the transition', async () => {
+  const { BuyerAcquisitionService } = require('../../src/services/buyerAcquisition.service.ts');
+  const { lockBuyerPlan } = require('../../src/services/buyerPlanWriteAccess.ts');
+  await assert.rejects(lockBuyerPlan({ $queryRaw: async () => [{ status: 'PAUSED' }] }, 'p1'), /purchase changed/);
+  const tx = { homeBuyerChecklist: { updateMany: async ({ where }) => {
+    assert.equal(where.status, 'ACTIVE');
+    return { count: 0 };
+  } } };
+  await assert.rejects(BuyerAcquisitionService.applyConfirmedClose(tx, 'p1', 'plan', new Date(), new Date()), /no longer/);
+});
+
+test('deadline search and urgency apply before the first 20 results', async () => {
+  HomeBuyerTaskService.getClosingHomePresentation = async () => ({ presentationMode: 'BUYER_CLOSING', overview: overview({
+    blockers: [], blockersByLane: [], milestonesByLane: [], unmappedMilestones: [],
+  }) });
+  tasks = Array.from({ length: 45 }, (_, i) => task('item-' + i, { phase: 'DUE_DILIGENCE',
+    dueAt: new Date(Date.now() + 86400000 + i * 60000), planStatus: 'ACTIVE' }));
+  const result = await capabilityInvoke('BUYER_DEADLINES', { userId: 'u1', propertyId: 'p1',
+    message: 'Show all deadlines · urgency Next 7 days · search item-44' });
+  const group = result.blocks.find(b => b.type === 'GROUPED_LIST');
+  assert.equal(group.sections[0].count, 1);
+  assert.equal(group.sections[0].items[0].id, 'item-44');
+});
+
+test('a conflicting system cannot select a matching subsystem and findings can be paged', async () => {
+  const run = message => capabilityInvoke('BUYER_FINDING_DISPOSITION', { userId: 'u1', propertyId: 'p1', message });
+  assert.equal((await run('Negotiate the roof drain')).status, 'NEEDS_ENTITY');
+  prismaModule.prisma = { inspectionFinding: { findMany: async () => Array.from({ length: 25 }, (_, i) => ({
+    id: 'issue-' + i, homeSystem: 'ROOF', severity: 'MAJOR', buyerDisposition: 'PENDING_REVIEW' })) } };
+  const first = await run('Negotiate the roof');
+  const second = await run(first.blocks[0].filters[0].message);
+  assert.equal(second.blocks[0].sections[0].items[0].id, 'issue-20');
+  assert.equal(second.blocks[0].sections[0].items[0].actions[0].label, 'Review Negotiation');
+});
+
+test('large task selections remain bounded across pages', async () => {
+  tasks = Array.from({ length: 105 }, (_, i) => task('move-' + i, { taskType: 'MOVE', planStatus: 'ACTIVE' }));
+  const run = message => capabilityInvoke('BUYER_TASK_UPDATE', { userId: 'u1', propertyId: 'p1', message });
+  const first = await run('Reschedule this task to Friday');
+  const second = await run(first.blocks[0].filters[0].message);
+  assert.equal(first.blocks[0].sections[0].count, 105);
+  assert.equal(second.blocks[0].sections[0].items[0].id, 'move-20');
+  assert.equal(second.blocks[0].sections[0].items[0].actions[0].message, 'Reschedule this task to Friday');
 });

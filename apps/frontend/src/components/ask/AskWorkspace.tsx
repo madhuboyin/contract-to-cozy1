@@ -219,10 +219,14 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   useEffect(() => { if (railToggled.current) { railToggled.current = false; document.getElementById('ask-history-toggle')?.focus(); } }, [railExpanded]);
   // ACUI-001: the launch says which home it is about and leads with that home's state; unknown state keeps the generic prompt.
   const propertyLabel = useSelectedPropertyLabel(selectedPropertyId, Boolean(selectedPropertyId));
+  const latestExecution = executions.at(-1);
   const purchaseProperty = !propertyMismatch && selectedPropertyId
     && concierge.view?.propertyId === selectedPropertyId && concierge.view.journeyContext?.state === 'AVAILABLE'
     && (concierge.view.journeyContext.ownershipState === 'UNDER_CONTRACT'
-      || (lifecycleMode === 'PROSPECTIVE_BUYER' && concierge.view.journeyContext.ownershipState === 'RECENT_OWNER')) ? selectedPropertyId : null;
+      || (concierge.view.journeyContext.ownershipState === 'RECENT_OWNER'
+        && (lifecycleMode === 'PROSPECTIVE_BUYER'
+          || (latestExecution?.property?.id === selectedPropertyId && latestExecution.operation?.id?.startsWith('BUYER_'))))) ? selectedPropertyId : null;
+  const recentPurchase = Boolean(purchaseProperty && concierge.view?.journeyContext?.ownershipState === 'RECENT_OWNER');
   const landingOpening = calm && !concierge.loading && !concierge.failed && concierge.view ? buildConciergeStateStrip(concierge.view).opening : null;
   const askUnavailable = serviceUnavailable
     || concierge.failureCode === ASK_ACCOUNT_ROLE_ELIGIBILITY_DISABLED;
@@ -255,7 +259,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
 
   const scopeLabel = selectedPropertyId ? 'Answers use your selected home record' : 'General home guidance';
 
-  const { ask, retryExecution, regenerateExecution, stopAsking, editAndResend } = useAskRequest({ sessionId, loading, executions, selectedPropertyId, lifecycleMode, mode, launchSurface, launchCapabilityId, launchRecord: launchRecord ? { ...launchRecord, message: initialQuestion } : undefined, safeBackTo, requests, inFlight, stoppedRequests, deniedProperties, activeSessionRef, textareaRef, setInput, setError, setNotice, setLoading, setServiceUnavailable, setExecutions, setJustUpdatedExecutionId, setRecentSessionsEpoch });
+  const { ask, retryExecution, regenerateExecution, stopAsking, editAndResend } = useAskRequest({ activePurchaseId: recentPurchase ? null : purchaseProperty, sessionId, loading, executions, selectedPropertyId, lifecycleMode, mode, launchSurface, launchCapabilityId, launchRecord: launchRecord ? { ...launchRecord, message: initialQuestion } : undefined, safeBackTo, requests, inFlight, stoppedRequests, deniedProperties, activeSessionRef, textareaRef, setInput, setError, setNotice, setLoading, setServiceUnavailable, setExecutions, setJustUpdatedExecutionId, setRecentSessionsEpoch });
 
   const { submit, keyDown, isComposingRef } = useComposerKeys({ input, ask: async (question) => { await ask(question); } });
   const { openingRecentSessionId, sessionActionId, sessionActionIssue, setSessionActionIssue, changeHistorySession, deleteHistorySession, bulkChangeHistorySessions, openRecentSession } = useSessionHistoryActions({ selectedPropertyId, mode, loading, activeSessionRef, activeSessionPropertyRef, setRecentSessions, setPinnedSessions, setSearchSessions, setRecentSessionsEpoch, setServiceUnavailable, setSessionId, setExecutions, setConfirmClear, setJustUpdatedExecutionId, setError, setHistoryLoading, setInput, setHistoryDrawerOpen });
@@ -318,7 +322,6 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const inlineApi: AskInlineApi = { launch: launchInline, openExecution };
   const visiblePendingWork = pendingWork.filter((item) => item.execution.sessionId !== sessionId && item.execution.status !== 'NEEDS_CLARIFICATION');
   const visibleRecentSessions = recentSessions.filter((item) => item.sessionId !== sessionId && (effectiveHistoryScope === 'ALL_HOMES' || item.property.id === selectedPropertyId));
-  const latestExecution = executions.at(-1);
   const continuityWorkflowActive = Boolean(latestExecution?.captureRequests.some((request) => request.captureKey === 'HOME_DIGITAL_WILL_EDITOR_INPUTS' || request.captureKey === 'HOME_DIGITAL_WILL_METADATA_INPUTS'));
   // ACUI-004: extra composer inputs, offered only when the conversation has one deterministic evidence target for this home.
   const composerAffordances = latestExecution && latestExecution.property?.id === selectedPropertyId && !deniedProperties.current.has(`${sessionId}:${latestExecution.property?.id}`) ? deriveComposerAffordances(latestExecution) : [];
@@ -402,6 +405,7 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
   const renderComposer = (placement: 'hero' | 'footer') => (
     <form onSubmit={submit} className={cn('group mx-auto w-full', placement === 'hero' ? 'max-w-none' : calm ? 'max-w-[1140px]' : 'max-w-3xl')} aria-label="Ask Cozy question">
       {purchaseProperty && <BuyerPurchaseBar key={purchaseProperty} propertyId={purchaseProperty}
+        operation={latestExecution?.property?.id === purchaseProperty ? latestExecution.operation?.id : undefined}
         refreshKey={latestExecution?.status === 'COMPLETED' ? latestExecution.updatedAt : ''}
         disabled={!online || loading || !sessionId || !!input.trim()}
         onAsk={(message, operationId) => void ask(message, undefined, { propertyId: purchaseProperty, operationId })} />}
@@ -547,10 +551,10 @@ export function AskWorkspace({ mode = 'page', onClose, onPendingStateChange, ini
                   </span>
                 </div>
                 <h2 className="relative mt-3 text-[22px] font-semibold leading-tight tracking-[-0.025em] text-white sm:text-[28px]" data-calm-headline={landingOpening ? 'state' : 'generic'}>
-                  {purchaseProperty ? 'What would you like to check before closing?' : landingOpening ?? 'How can I help with your home today?'}
+                  {recentPurchase ? 'Welcome home. What would you like to tackle first?' : purchaseProperty ? 'What would you like to check before closing?' : landingOpening ?? 'How can I help with your home today?'}
                 </h2>
                 <p className="relative mt-1.5 text-sm text-emerald-100/80">
-                  {purchaseProperty ? 'Review your next step, closing dates and outstanding documents.' : 'Ask about maintenance, appliances, warranties, local pros, or snap a photo of anything in your home.'}
+                  {recentPurchase ? 'Review moving tasks, first-90-day expenses and handoff.' : purchaseProperty ? 'Review your next step, closing dates and outstanding documents.' : 'Ask about maintenance, appliances, warranties, local pros, or snap a photo of anything in your home.'}
                 </p>
               </div>
             ) : <p className="mb-4 max-w-2xl text-base leading-7 text-slate-600">Understand your home, compare options, and take the right next step—with answers grounded in your home record.</p>}

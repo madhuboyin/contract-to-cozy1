@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import {
   Prisma,
   type BuyerPurchaseLoanEstimateRevision,
@@ -208,13 +208,16 @@ export class BuyerPurchaseLoanEstimateService {
     }
     const { lenderName, ...fields } = input;
     await this.assertSourceDocument(propertyId, role, fields.sourceDocumentId);
-    await prisma.buyerPurchaseLoanOffer.create({
-      data: {
-        planId: plan.id,
-        propertyId,
-        lenderName,
-        revisions: { create: { ...revisionData(fields), revisionNumber: 1 } },
-      },
+    await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      await tx.buyerPurchaseLoanOffer.create({
+        data: {
+          planId: plan.id,
+          propertyId,
+          lenderName,
+          revisions: { create: { ...revisionData(fields), revisionNumber: 1 } },
+        },
+      });
     });
     return this.list(userId, propertyId);
   }
@@ -227,17 +230,20 @@ export class BuyerPurchaseLoanEstimateService {
   ) {
     const role = await assertAccess(userId, propertyId);
     await this.assertSourceDocument(propertyId, role, input.sourceDocumentId);
-    const offer = await prisma.buyerPurchaseLoanOffer.findFirst({
-      where: { id: offerId, propertyId, plan: { purchasePath: 'FINANCED' } },
-      include: { revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 } },
-    });
-    if (!offer) throw new APIError('Purchase loan offer not found.', 404, 'PURCHASE_LOAN_OFFER_NOT_FOUND');
-    await prisma.buyerPurchaseLoanEstimateRevision.create({
-      data: {
-        ...revisionData(input),
-        offerId,
-        revisionNumber: (offer.revisions[0]?.revisionNumber ?? 0) + 1,
-      },
+    await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      const offer = await tx.buyerPurchaseLoanOffer.findFirst({
+        where: { id: offerId, propertyId, plan: { purchasePath: 'FINANCED' } },
+        include: { revisions: { orderBy: { revisionNumber: 'desc' }, take: 1 } },
+      });
+      if (!offer) throw new APIError('Purchase loan offer not found.', 404, 'PURCHASE_LOAN_OFFER_NOT_FOUND');
+      await tx.buyerPurchaseLoanEstimateRevision.create({
+        data: {
+          ...revisionData(input),
+          offerId,
+          revisionNumber: (offer.revisions[0]?.revisionNumber ?? 0) + 1,
+        },
+      });
     });
     return this.list(userId, propertyId);
   }
@@ -250,12 +256,15 @@ export class BuyerPurchaseLoanEstimateService {
   ) {
     const role = await assertAccess(userId, propertyId);
     await this.assertSourceDocument(propertyId, role, input.sourceDocumentId);
-    const revision = await prisma.buyerPurchaseLoanEstimateRevision.findFirst({
-      where: { id: revisionId, offer: { propertyId }, status: 'DRAFT' },
+    await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
+      const revision = await tx.buyerPurchaseLoanEstimateRevision.findFirst({
+        where: { id: revisionId, offer: { propertyId }, status: 'DRAFT' },
+      });
+      if (!revision) throw new APIError('Editable Loan Estimate draft not found.', 404, 'PURCHASE_LOAN_ESTIMATE_DRAFT_NOT_FOUND');
+      const data = revisionData(input);
+      await tx.buyerPurchaseLoanEstimateRevision.update({ where: { id: revisionId }, data });
     });
-    if (!revision) throw new APIError('Editable Loan Estimate draft not found.', 404, 'PURCHASE_LOAN_ESTIMATE_DRAFT_NOT_FOUND');
-    const data = revisionData(input);
-    await prisma.buyerPurchaseLoanEstimateRevision.update({ where: { id: revisionId }, data });
     return this.list(userId, propertyId);
   }
 
@@ -272,6 +281,7 @@ export class BuyerPurchaseLoanEstimateService {
     }
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerPurchaseLoanEstimateRevision.updateMany({
         where: { offerId: revision.offerId, status: 'CONFIRMED', id: { not: revision.id } },
         data: { status: 'SUPERSEDED' },
@@ -354,6 +364,7 @@ export class BuyerPurchaseLoanEstimateService {
     const now = new Date();
     const selectionChanged = revision.offer.plan.selectedLoanEstimateRevisionId !== revision.id;
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerPurchaseFinancingPlan.update({
         where: { id: revision.offer.planId },
         data: {

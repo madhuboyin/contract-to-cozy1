@@ -138,3 +138,15 @@ test('task editing prepopulates the calendar date and shows the assignee', async
   fireEvent.click(screen.getByRole('button', { name: 'Change due date' }));
   expect(screen.getByLabelText('New due date')).toHaveValue('2026-10-10');
 });
+
+test('deadline search and clearing retain the selected phase and urgency across pages', () => {
+  const onFilter = jest.fn();
+  const base = 'Show due diligence deadlines · urgency Next 7 days';
+  const filters = [{ id: 'urgency-2', label: 'Next 7 days', active: true, message: base + ' · search appraisal' }];
+  render(<BuyerTaskResultList block={{ ...block(ACTIONS), filters }} propertyId="home" onAction={jest.fn()} onFilter={onFilter} onAccessLost={jest.fn()} link={link} />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: ' roof ' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  expect(onFilter).toHaveBeenCalledWith(base + ' · search roof');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+  expect(onFilter).toHaveBeenLastCalledWith(base);
+});

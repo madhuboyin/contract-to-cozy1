@@ -10,6 +10,7 @@ import type { BuyerClosingHomeLaneKey } from '../../../productFramework/buyerAcq
 import { BuyerPurchaseLenderReadinessService } from '../../buyerPurchaseLenderReadiness.service';
 import { BuyerTitleEscrowService } from '../../buyerTitleEscrow.service';
 import { BuyerWalkthroughService } from '../../buyerWalkthrough.service';
+import { INSPECTION_HOME_SYSTEMS } from '../support/inspectionFindingDecisionCommand';
 import { SETUP_ACTION_IDS, SETUP_MESSAGES } from '../support/buyerPlanSetupCommand';
 import { CD_ACTION_IDS, CD_MESSAGES, type CdKind } from '../support/buyerClosingDisclosureCommand';
 import { CONTRACT_ACTION_IDS, CONTRACT_ENTITY_TYPE, CONTRACT_MESSAGES, type ContractKind } from '../support/buyerContractCommand';
@@ -157,14 +158,31 @@ export function buyerJourneyStageLabel(stage: string): string {
   return BUYER_JOURNEY_STAGE_LABELS[stage] ?? stage.replace(/_/g, ' ');
 }
 
-async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?: string | null): Promise<AskOperationResult> {
+// Each continuation re-reads the authorized property. A page request carries no write authority.
+function buyerPage(message: string, count: number) {
+  const suffix = / · results page (\d+)$/i;
+  const pages = Math.max(1, Math.ceil(count / 20));
+  const page = Math.min(pages, Math.max(1, Number(message.match(suffix)?.[1] ?? 1)));
+  const original = message.replace(suffix, '').trim();
+  const prompt = original.length <= 260 ? original : 'Review Buyer Plan items';
+  const filter = (number: number, label: string) => ({
+    id: 'page-' + number, label, message: prompt + ' · results page ' + number, active: false,
+  });
+  return {
+    caption: `Page ${page} of ${pages}`,
+    filters: [...(page > 1 ? [filter(page - 1, 'Previous')] : []), ...(page < pages ? [filter(page + 1, 'Show more')] : [])],
+    rows: <T>(rows: T[]) => rows.slice((page - 1) * 20, page * 20),
+    prompt,
+  };
+}
+
+async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?: string | null, message = ''): Promise<AskOperationResult> {
   const context = await loadBuyerPlanContext(userId, propertyId);
   if (context.status !== 'AVAILABLE' || !context.data) return buyerNotActiveResult(propertyId, null, 'Ask could not load this purchase’s Buyer Plan status right now.');
   const { data } = context;
-  if (data.presentationMode === 'CANDIDATE' || !data.overview) {
-    return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there is no closing status to show. Starting a Buyer Plan is not currently available in Ask.');
+  if (taskId && !data.ownership && (data.presentationMode === 'CANDIDATE' || !data.overview)) {
+    return buyerNotActiveResult(propertyId, data.contextVersion, 'There is no active purchase to inspect for this property.');
   }
-  const { overview } = data;
   if (taskId) {
     // Resolve the selection again inside this property. Never reuse the historical row as evidence.
     const task = await HomeBuyerTaskService.getTask(userId, propertyId, taskId).catch((error: { status?: number; statusCode?: number }) => {
@@ -195,6 +213,27 @@ async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?
       suggestions: [],
     };
   }
+  if (data.ownership) {
+    const { stage, progress } = data.ownership;
+    const tasks = (await HomeBuyerTaskService.getTasks(userId, propertyId)).filter(task =>
+      ['MOVE_IN', 'FIRST_30_DAYS', 'DAYS_31_TO_90', 'RECURRING_HOME'].includes(task.phase)
+      && task.applicability !== 'NOT_APPLICABLE' && ['PENDING', 'IN_PROGRESS', 'BLOCKED'].includes(task.status));
+    const { role } = await ensurePropertyAccess(userId, propertyId);
+    const page = buyerPage(message, tasks.length);
+    const blocks: AskOperationResult['blocks'] = [{
+      type: 'SUMMARY', id: 'buyer-plan-status-summary', title: buyerJourneyStageLabel(stage) + ' · ' + progress.percent + '% complete',
+      body: tasks.length ? `Next up: ${tasks[0].title}. ${tasks.length} ownership tasks remain.` : 'No open transition tasks remain. Review handoff in Purchase tools.',
+      actions: [], tone: 'DEFAULT',
+    }];
+    if (tasks.length) blocks.push({ type: 'GROUPED_LIST', id: 'buyer-task-update-options', title: 'Your first 90 days',
+      description: page.caption, filters: page.filters, actions: [], sections: [{ id: 'ownership', title: 'Open tasks', count: tasks.length,
+        items: page.rows(tasks).map(task => buyerDeadlineTaskRow(task, task.planStatus === 'ACTIVE' ? buyerTaskItemActions(role) : [])) }] });
+    return { status: 'ANSWERED', blocks, contextVersion: data.contextVersion, suggestions: [], parameters: { viewState: buildBuyerDeadlinesViewState(null, null) } };
+  }
+  if (data.presentationMode === 'CANDIDATE' || !data.overview) {
+    return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there is no closing status to show. Starting a Buyer Plan is not currently available in Ask.');
+  }
+  const { overview } = data;
   const remaining = Math.max(overview.journey.progress.total - overview.journey.progress.completed, 0);
   // B01 fix: surface the current phase Ask already has (overview.journey.stage)
   // rather than only counts/blockers -- falls back to the raw enum value,
@@ -319,7 +358,11 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
     return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there are no recorded closing deadlines.');
   }
   const { overview } = data;
-  const laneFilter = parseBuyerDeadlineLaneFilter(message, CLOSING_HOME_LANES);
+  const [request, search = ''] = message.split(' · search ');
+  const [phase, urgency = 'All'] = request.split(' · urgency ');
+  const query = search.trim().slice(0, 100);
+  const laneFilter = parseBuyerDeadlineLaneFilter(phase, CLOSING_HOME_LANES);
+  const refine = (base: string, scope = urgency) => base + ' · urgency ' + scope + (query ? ' · search ' + query : '');
   const activeLane = laneFilter ? overview.blockersByLane.find((lane) => lane.key === laneFilter) : null;
   const activeMilestoneLane = laneFilter ? overview.milestonesByLane.find((lane) => lane.key === laneFilter) : null;
   // B02 fix (milestone-filtering follow-up, per explicit user design
@@ -334,14 +377,25 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
   // blockers/tasks (which can genuinely exceed their own cap), the
   // resulting `.length` itself -- after excluding completed ones -- is a
   // truthful count, not an understatement of a larger pre-cap total.
-  const { matching: matchingMilestones, unmapped: unmappedMilestones } = selectBuyerDeadlineMilestones(overview, laneFilter);
+  const { matching, unmapped } = selectBuyerDeadlineMilestones(overview, laneFilter);
   const milestonesTitle = activeMilestoneLane ? `${activeMilestoneLane.label} milestones` : 'Upcoming milestones';
   const lane = CLOSING_HOME_LANES.find(candidate => candidate.key === laneFilter);
   const now = Date.now();
   const today = Date.parse(calendarDay(new Date(now), getAskPropertyTimezone()));
   // Midnight UTC represents a calendar day in the Buyer Plan. Timed milestones are instants.
   const remaining = (date: Date) => date.getTime() - (date.getTime() % 86400000 === 0 ? today : now);
+  const matches = (title: string, due: string | Date | null, blocking = false) => {
+    if (!title.toLowerCase().includes(query.toLowerCase())) return false;
+    const ms = due ? remaining(new Date(due)) : Infinity;
+    if (urgency === 'Overdue') return ms < 0;
+    if (urgency === 'Next 7 days') return ms >= 0 && ms <= 7 * 86400000;
+    if (urgency === 'Blocks closing') return blocking;
+    return true;
+  };
+  const matchingMilestones = matching.filter(item => matches(item.label, item.dueAt));
+  const unmappedMilestones = unmapped.filter(item => matches(item.label, item.dueAt));
   const tasks = (await HomeBuyerTaskService.getTasks(userId, propertyId))
+    .filter(task => matches(task.title, task.dueAt, task.blocking))
     .filter(task => !['FIRST_30_DAYS', 'DAYS_31_TO_90', 'RECURRING_HOME'].includes(task.phase)
       && !['COMPLETED', 'NOT_NEEDED', 'CANCELLED'].includes(task.status)
       && task.applicability !== 'NOT_APPLICABLE' && (!lane || lane.phases.includes(task.phase)))
@@ -350,15 +404,15 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
     (remaining(task.dueAt) < 0 || (task.blocking && remaining(task.dueAt) <= 7 * 86400000))));
   const attentionIds = new Set(attention.map(task => task.id));
   const ordinary = tasks.filter(task => task.dueAt && !attentionIds.has(task.id));
-  const requestedPage = Number(message.match(/deadlines page (\d+)/i)?.[1] ?? 1);
+  const requestedPage = Number(phase.match(/deadlines page (\d+)/i)?.[1] ?? 1);
   const page = Math.min(Math.max(1, requestedPage), Math.max(1, Math.ceil(Math.max(ordinary.length, attention.length) / 20)));
   const start = (page - 1) * 20;
   const blockerTasks = attention.slice(start, start + 20);
   const { role } = await ensurePropertyAccess(userId, propertyId);
   const taskActions = overview.journey.status !== 'ACTIVE' || tasks.some(task => task.planStatus !== 'ACTIVE') ? [] : buyerTaskItemActions(role);
   const blockerTotal = attention.length;
-  const milestoneTotal = activeMilestoneLane?.total ?? data.deadlineTotals?.milestones ?? matchingMilestones.length;
-  const unmappedTotal = laneFilter ? data.deadlineTotals?.unmapped ?? unmappedMilestones.length : 0;
+  const milestoneTotal = matchingMilestones.length;
+  const unmappedTotal = unmappedMilestones.length;
   const blockersTitle = activeLane ? `${activeLane.label} · needs attention` : 'Overdue, blocked or urgent';
   const tags = (due: string | Date | null, blocking = false) => {
     const difference = due ? remaining(new Date(due)) : Infinity;
@@ -401,7 +455,7 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
   }
   const pages = Math.max(1, Math.ceil(Math.max(ordinary.length, blockerTotal) / 20));
   const pageFilter = (number: number, label: string) => ({
-    id: 'page-' + number, label, message: `Show ${lane?.label ?? 'all'} deadlines page ${number}`, active: false,
+    id: 'page-' + number, label, message: refine(`Show ${lane?.label ?? 'all'} deadlines page ${number}`), active: false,
   });
   const viewState = buildBuyerDeadlinesViewState(priorViewState, laneFilter);
   const blocks: AskOperationResult['blocks'] = [{
@@ -423,10 +477,14 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
       // canned message and the parser that recognizes it can never drift
       // apart into two independently-maintained lists.
       filters: [
+        ...['All', 'Overdue', 'Next 7 days', 'Blocks closing'].map((scope, index) => ({
+          id: 'urgency-' + index, label: ['Any urgency', 'Overdue', 'Next 7 days', 'Blocking closing'][index],
+          message: refine(`Show ${lane?.label ?? 'all'} deadlines`, scope), active: urgency === scope,
+        })),
         ...(page > 1 ? [pageFilter(page - 1, 'Previous')] : []),
         ...(page < pages ? [pageFilter(page + 1, 'Show more')] : []),
-        { id: 'all', label: 'All', message: 'Now show all blocking deadlines', active: !laneFilter && page === 1 },
-        ...CLOSING_HOME_LANES.map((lane) => ({ id: lane.key.toLowerCase(), label: lane.label, message: `Only show ${lane.label} deadlines`, active: laneFilter === lane.key })),
+        { id: 'all', label: 'All', message: refine('Show all deadlines'), active: !laneFilter && page === 1 },
+        ...CLOSING_HOME_LANES.map((lane) => ({ id: lane.key.toLowerCase(), label: lane.label, message: refine(`Only show ${lane.label} deadlines`), active: laneFilter === lane.key })),
       ],
       id: 'buyer-deadlines-list', title: 'Deadlines and blockers', description: sections.some(section => section.count > section.items.length)
         ? `Page ${page} of ${pages} · Up to 20 tasks per group. Counts include all matching records.`
@@ -435,8 +493,8 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
   }
   blocks.push(BUYER_PROFESSIONAL_BOUNDARY);
   return {
-    status: overview.blockers.length ? 'READY_WITH_LIMITATIONS' : 'ANSWERED',
-    reasonCode: overview.blockers.length ? 'BUYER_PLAN_HAS_BLOCKERS' : undefined,
+    status: blockerTotal ? 'READY_WITH_LIMITATIONS' : 'ANSWERED',
+    reasonCode: blockerTotal ? 'BUYER_PLAN_HAS_BLOCKERS' : undefined,
     contextVersion: data.contextVersion,
     parameters: { viewState },
     blocks,
@@ -594,13 +652,14 @@ async function buyerTaskCompleteResult(userId: string, propertyId: string, messa
     ? openTasks.find((task) => task.id === launchedTaskId)!
     : matchBuyerTask(buyerTaskSubjectFromMessage(message), openTasks);
   if (!matched) {
+    const page = buyerPage(message, openTasks.length);
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'BUYER_TASK_SELECTION_REQUIRED',
       blocks: [{
-        type: 'GROUPED_LIST', filters: [], id: 'buyer-task-update-options', title: 'Choose the Buyer Plan task to complete',
+        type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-task-update-options', title: 'Choose the Buyer Plan task to complete',
         description: 'Select a task to review before marking it complete.',
         sections: [{ id: 'tasks', title: 'Open tasks', count: openTasks.length,
-          items: openTasks.map(task => buyerDeadlineTaskRow(task, buyerTaskItemActions(access.role).filter(action => action.id === 'buyer-task-complete'))) }],
+          items: page.rows(openTasks).map(task => buyerDeadlineTaskRow(task, buyerTaskItemActions(access.role).filter(action => action.id === 'buyer-task-complete'))) }],
         actions: [],
       }],
       suggestions: [],
@@ -748,17 +807,18 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
     };
   }
   if (!matched) {
+    const page = buyerPage(message, openTasks.length);
     return {
       status: 'NEEDS_ENTITY', reasonCode: 'BUYER_TASK_SELECTION_REQUIRED',
       ...durableFreeTextClarification('BUYER_TASK_UPDATE', 'Which Buyer Plan task should change?'),
       blocks: [{
-        type: 'GROUPED_LIST', filters: [], id: 'buyer-task-update-options', title: 'Choose the task to change',
+        type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-task-update-options', title: 'Choose the task to change',
         description: 'Select a task to review its current details and choose a new date or assignment. Nothing has changed.',
-        sections: [{ id: 'tasks', title: 'Buyer Plan tasks', count: openTasks.length, items: openTasks.map((task) => ({
+        sections: [{ id: 'tasks', title: 'Buyer Plan tasks', count: openTasks.length, items: page.rows(openTasks).map((task) => ({
           id: task.id, title: task.title, description: task.dueAt ? `Due ${humanDate(task.dueAt)}` : 'No due date',
           meta: [task.priority, task.status], status: task.status, href: null, entityType: 'BUYER_TASK',
-          actions: buyerTaskItemActions(access.role).filter(action => action.id === 'buyer-task-update').map(action => ({ ...action, message })),
-        })) }], collection: boundedCollection(openTasks, openTasks.length), actions: [],
+          actions: buyerTaskItemActions(access.role).filter(action => action.id === 'buyer-task-update').map(action => ({ ...action, message: page.prompt })),
+        })) }], actions: [],
       }], suggestions: [],
     };
   }
@@ -828,11 +888,11 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
   };
 }
 
-async function buyerMoveStatusResult(userId: string, propertyId: string): Promise<AskOperationResult> {
+async function buyerMoveStatusResult(userId: string, propertyId: string, message = ''): Promise<AskOperationResult> {
   const context = await loadBuyerPlanContext(userId, propertyId);
   if (context.status !== 'AVAILABLE' || !context.data) return buyerNotActiveResult(propertyId, null, 'Ask could not load this purchase’s move status right now.');
   const { data } = context;
-  if (data.presentationMode === 'CANDIDATE' || !data.overview) {
+  if (data.presentationMode === 'CANDIDATE' || (!data.overview && !data.ownership)) {
     return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there is no move status to review.');
   }
   // Free-form task descriptions are owner-only (owner policy 2026-11-12): they cannot be guaranteed free of financing, contract, contact or access details. Structured status, priority and due date stay shared.
@@ -853,14 +913,15 @@ async function buyerMoveStatusResult(userId: string, propertyId: string): Promis
     actions: [],
   }];
   if (open.length) {
+    const page = buyerPage(message, open.length);
     blocks.push({
-      type: 'GROUPED_LIST', filters: [], id: 'buyer-move-status-tasks', title: 'Open move tasks',
-      description: 'From the Buyer Plan, filtered to move tasks.',
-      sections: [{ id: 'move-tasks', title: 'Move', count: open.length, items: open.map((task) => ({
+      type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-move-status-tasks', title: 'Open move tasks',
+      description: page.caption,
+      sections: [{ id: 'move-tasks', title: 'Move', count: open.length, items: page.rows(open).map((task) => ({
         id: task.id, title: task.title, entityType: 'BUYER_TASK', actions: task.planStatus === 'ACTIVE' ? buyerTaskItemActions(moveRole) : [], description: moveOwner ? task.description : null,
         meta: [task.priority === 'NOW' ? 'Now' : task.priority, task.dueAt ? `Due ${humanDate(task.dueAt)}` : null].filter((value): value is string => Boolean(value)),
         status: task.status, href: null,
-      })) }], collection: boundedCollection(open, open.length),
+      })) }],
       actions: [],
     });
   }
@@ -1337,17 +1398,17 @@ async function buyerNegotiationReadinessResult(userId: string, propertyId: strin
   };
 }
 
-async function buyerCostReadinessResult(userId: string, propertyId: string): Promise<AskOperationResult> {
+async function buyerCostReadinessResult(userId: string, propertyId: string, message = ''): Promise<AskOperationResult> {
   const context = await loadBuyerPlanContext(userId, propertyId);
   if (context.status !== 'AVAILABLE' || !context.data) return buyerNotActiveResult(propertyId, null, 'Ask could not load this purchase’s near-term costs right now.');
   const { data } = context;
-  if (data.presentationMode === 'CANDIDATE' || !data.overview) {
+  if (data.presentationMode === 'CANDIDATE' || (!data.overview && !data.ownership)) {
     return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there are no recorded near-term costs.');
   }
   const costOwner = (await ensurePropertyAccess(userId, propertyId)).role === HouseholdRole.OWNER;
   const tasks = await HomeBuyerTaskService.getTasks(userId, propertyId);
   const openApplicable = tasks.filter((task) => task.applicability !== 'NOT_APPLICABLE' && !['COMPLETED', 'NOT_NEEDED', 'CANCELLED'].includes(task.status));
-  const close = data.overview.journey?.targetCloseDate;
+  const close = data.ownership?.ownershipStartedAt ?? data.overview?.journey?.targetCloseDate;
   const horizon = (close ? Date.parse(close) : Date.now()) + 90 * 86400000;
   const bucket = (task: typeof tasks[number]) => {
     if (task.phase === 'RECURRING_HOME' || (task.dueAt && task.dueAt.getTime() > horizon)) return 'Later';
@@ -1367,16 +1428,18 @@ async function buyerCostReadinessResult(userId: string, propertyId: string): Pro
     type: 'SUMMARY', id: 'buyer-cost-summary',
     // Owner policy 2026-11-12: individual and total amounts are owner-only. A non-owner gets counts and which tasks still lack an estimate; no amount is computed into any non-owner block.
     title: !costedTasks.length ? 'No near-term cost estimates are recorded yet' : costOwner ? `${money(totalCents)} in recorded near-term costs across ${costedTasks.length} item${costedTasks.length === 1 ? '' : 's'}` : `${costedTasks.length} open task${costedTasks.length === 1 ? ' has' : 's have'} a recorded cost estimate`,
-    body: `${costOwner ? 'Estimates through 90 days after target closing (next 90 days if unset).' : OWNER_AMOUNTS_NOTE} ${missing} open task${missing === 1 ? ' has' : 's have'} no estimate yet. ${estimated.length - costedTasks.length} later or unscheduled estimates excluded.`,
+    body: `${costOwner ? 'Estimates through 90 days after actual or target closing (next 90 days if unset).' : OWNER_AMOUNTS_NOTE} ${missing} open task${missing === 1 ? ' has' : 's have'} no estimate yet. ${estimated.length - costedTasks.length} later or unscheduled estimates excluded.`,
     tone: 'DEFAULT',
     actions: [],
   }];
   if (costOwner && openApplicable.length) {
     const groups = ['Before closing', 'Closing day', 'Moving', 'First 30 days', 'Days 31–90', 'Later', 'Unscheduled', 'Missing estimates'];
+    const ordered = groups.flatMap(name => openApplicable.filter(task => (task.estimatedCostCents == null ? 'Missing estimates' : bucket(task)) === name));
+    const page = buyerPage(message, ordered.length);
     blocks.push({
-      type: 'GROUPED_LIST', filters: [], id: 'buyer-cost-items', title: 'Recorded cost items', description: 'Later and unscheduled estimates are shown separately.',
+      type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-cost-items', title: 'Recorded cost items', description: page.caption + ' · Later and unscheduled estimates are shown separately.',
       sections: groups.flatMap((name, index) => {
-        const rows = openApplicable.filter(task => (task.estimatedCostCents == null ? 'Missing estimates' : bucket(task)) === name);
+        const rows = page.rows(ordered).filter(task => (task.estimatedCostCents == null ? 'Missing estimates' : bucket(task)) === name);
         return rows.length ? [{ id: 'costs-' + index, title: name, count: rows.length, items: rows.map(task => ({
           id: task.id, title: task.title, description: null, meta: [task.estimatedCostCents == null ? 'No estimate' : money(task.estimatedCostCents)], status: task.status, href: null,
         })) }] : [];
@@ -1415,7 +1478,8 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
   }
   const findings = await prisma.inspectionFinding.findMany({
     where: { propertyId, status: { in: ['OPEN', 'ACCEPTED_AS_IS'] }, report: { status: 'CONFIRMED' } },
-    select: { id: true, homeSystem: true, subsystem: true, severity: true, buyerDisposition: true, buyerDispositionAt: true, ...(access.role === HouseholdRole.OWNER ? { inspectorDescription: true } : {}) },
+    orderBy: { id: 'asc' },
+    select: { id: true, homeSystem: true, subsystem: true, location: access.role === HouseholdRole.OWNER, severity: true, buyerDisposition: true, buyerDispositionAt: true, ...(access.role === HouseholdRole.OWNER ? { inspectorDescription: true } : {}) },
   });
   if (!findings.length) {
     return {
@@ -1427,23 +1491,25 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
   const disposition = buyerFindingDispositionFromMessage(message);
   const choices = findings.map(finding => ({ ...finding, title: [finding.homeSystem, finding.subsystem].filter(Boolean).join(' ') }));
   const tokens = new Set(message.toLowerCase().split(/[^a-z0-9]+/));
-  const hits = choices.filter(choice => [choice.homeSystem, choice.subsystem].some(part => {
+  const systems = INSPECTION_HOME_SYSTEMS.filter(system => system.toLowerCase().split('_').some(word => tokens.has(word)));
+  const hits = choices.filter(choice => (!systems.length || (systems.length === 1 && systems[0] === choice.homeSystem.toUpperCase())) && [choice.homeSystem, choice.subsystem].some(part => {
     const words = part?.toLowerCase().split(/[^a-z0-9]+/).filter(word => word.length > 2);
     return words?.length && words.every(word => tokens.has(word));
   }));
   const matched = selectedId ? choices.find(choice => choice.id === selectedId)
     : hits.length === 1 ? hits[0] : null;
   if (!matched || !disposition) {
+    const page = buyerPage(message, findings.length);
     return {
       status: 'NEEDS_ENTITY', reasonCode: !matched ? 'BUYER_FINDING_SELECTION_REQUIRED' : 'BUYER_FINDING_DISPOSITION_REQUIRED',
       blocks: [{
-        type: 'GROUPED_LIST', filters: [], id: 'buyer-finding-disposition-select', title: matched ? `How should ${matched.title} be classified?` : 'Choose the finding to classify',
+        type: 'GROUPED_LIST', filters: page.filters, id: 'buyer-finding-disposition-select', title: matched ? `How should ${matched.title} be classified?` : 'Choose the finding to classify',
         description: matched ? 'Say negotiation, post-close, verified fact, or dismissed.' : 'Name the finding and the decision: negotiation, post-close, verified fact, or dismissed.',
-        sections: [{ id: 'findings', title: 'Open findings', count: findings.length, items: findings.slice(0, 20).map((finding) => ({
+        sections: [{ id: 'findings', title: 'Open findings', count: findings.length, items: page.rows(findings).map((finding) => ({
           id: finding.id, title: [finding.homeSystem, finding.subsystem].filter(Boolean).join(' '), description: access.role === HouseholdRole.OWNER ? ((finding as { inspectorDescription?: string | null }).inspectorDescription?.slice(0, 140) ?? null) : null,
-          meta: [finding.severity], status: finding.buyerDisposition, href: null, entityType: BUYER_FINDING_ENTITY_TYPE,
+          meta: [finding.severity, ...(finding.location && access.role === HouseholdRole.OWNER ? [finding.location] : [])], status: finding.buyerDisposition, href: null, entityType: BUYER_FINDING_ENTITY_TYPE,
           actions: ['Negotiation', 'Post-close', 'Verified fact', 'Dismiss'].map((label, index) => ({
-            id: 'buyer-classify-' + index, label, message: 'Classify this inspection finding for ' + label,
+            id: 'buyer-classify-' + index, label: disposition && buyerFindingDispositionFromMessage(label) === disposition ? 'Review ' + label : label, message: 'Classify this inspection finding for ' + label,
             operationId: 'BUYER_FINDING_DISPOSITION' as const, interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const,
           })),
         })) }], actions: [],
@@ -1572,7 +1638,7 @@ async function buyerLifecycleUpdateResult(userId: string, propertyId: string, me
 }
 
 registerCapabilityHandler('buyer.plan.status', async (envelope) => buyerPlanStatusResult(envelope.userId, envelope.propertyId!,
-  envelope.launchContext?.entityType === 'BUYER_TASK' ? envelope.launchContext.entityId : null));
+  envelope.launchContext?.entityType === 'BUYER_TASK' ? envelope.launchContext.entityId : null, envelope.message));
 
 registerCapabilityHandler('buyer.deadlines', async (envelope) => {
   // B02 fix: a declared filter chip names the exact execution it was
@@ -1598,7 +1664,7 @@ registerCapabilityHandler('buyer.task.create', async (envelope) => buyerTaskCrea
 registerCapabilityHandler('buyer.task.update', async (envelope) => buyerTaskUpdateResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.launchContext?.sourceExecutionId ?? null,
   envelope.launchContext?.entityType === 'BUYER_TASK' ? envelope.launchContext.entityId ?? null : null));
 
-registerCapabilityHandler('buyer.move-status', async (envelope) => buyerMoveStatusResult(envelope.userId, envelope.propertyId!));
+registerCapabilityHandler('buyer.move-status', async (envelope) => buyerMoveStatusResult(envelope.userId, envelope.propertyId!, envelope.message));
 
 registerCapabilityHandler('buyer.financing-readiness', async (envelope) => buyerFinancingReadinessResult(envelope.userId, envelope.propertyId!));
 
@@ -1617,7 +1683,7 @@ registerCapabilityHandler('buyer.negotiation-readiness', async (envelope, deps) 
   return buyerNegotiationReadinessResult(envelope.userId, envelope.propertyId!, access.role !== 'VIEWER', access.role === 'OWNER');
 });
 
-registerCapabilityHandler('buyer.cost-readiness', async (envelope) => buyerCostReadinessResult(envelope.userId, envelope.propertyId!));
+registerCapabilityHandler('buyer.cost-readiness', async (envelope) => buyerCostReadinessResult(envelope.userId, envelope.propertyId!, envelope.message));
 
 registerCapabilityHandler('buyer.finding.disposition', async (envelope) => buyerFindingDispositionResult(envelope.userId, envelope.propertyId!, envelope.message, envelope.launchContext?.entityType === BUYER_FINDING_ENTITY_TYPE ? envelope.launchContext.entityId : null));
 

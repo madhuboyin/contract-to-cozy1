@@ -1,4 +1,4 @@
-import { assertBuyerPlanWritable } from './buyerPlanWriteAccess';
+import { assertBuyerPlanWritable, lockBuyerPlan } from './buyerPlanWriteAccess';
 import { Prisma, type BuyerInsuranceWorkspace, type HouseholdRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { APIError } from '../middleware/error.middleware';
@@ -97,6 +97,7 @@ export class BuyerInsuranceService {
     await this.assertDocuments(propertyId, role, [input.binderDocumentId]);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       let insuranceContactId = existing?.insuranceContactId ?? null;
       if (input.contact === null) insuranceContactId = null;
       else if (input.contact) {
@@ -149,6 +150,7 @@ export class BuyerInsuranceService {
     await this.assertDocuments(propertyId, role, [input.sourceDocumentId]);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerInsuranceWorkspace.upsert({
         where: { propertyId },
         create: { checklistId: checklist.id, propertyId, lastUpdatedByUserId: userId },
@@ -169,6 +171,7 @@ export class BuyerInsuranceService {
     if (!quote) throw new APIError('Insurance quote not found.', 404, 'BUYER_INSURANCE_QUOTE_NOT_FOUND');
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerInsuranceQuote.update({ where: { id: quoteId }, data: { ...input, validUntil: dateValue(input.validUntil), lastUpdatedByUserId: userId } });
       const workspace = await tx.buyerInsuranceWorkspace.findUniqueOrThrow({ where: { id: quote.workspaceId } });
       await this.reconcile(tx, workspace.id, workspace.checklistId, userId, now);
@@ -182,6 +185,7 @@ export class BuyerInsuranceService {
     if (!quote) throw new APIError('Insurance quote not found.', 404, 'BUYER_INSURANCE_QUOTE_NOT_FOUND');
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerInsuranceQuote.updateMany({ where: { workspaceId: quote.workspaceId, status: 'SELECTED' }, data: { status: 'REVIEWED' } });
       await tx.buyerInsuranceQuote.update({ where: { id: quoteId }, data: { status: 'SELECTED', lastUpdatedByUserId: userId } });
       const workspace = await tx.buyerInsuranceWorkspace.update({ where: { id: quote.workspaceId }, data: { selectedQuoteId: quoteId, lastUpdatedByUserId: userId } });
@@ -226,6 +230,7 @@ export class BuyerInsuranceService {
     }
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const updated = await tx.buyerInsuranceWorkspace.update({
         where: { id: workspace.id },
         data: { boundPolicyId: policy!.id, boundRecordedAt: now, boundRecordedByUserId: userId, lastUpdatedByUserId: userId },
@@ -241,6 +246,7 @@ export class BuyerInsuranceService {
     const checklist = await HomeBuyerTaskService.getOrCreateChecklist(userId, propertyId);
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       const workspace = await tx.buyerInsuranceWorkspace.upsert({ where: { propertyId }, create: { checklistId: checklist.id, propertyId, lastUpdatedByUserId: userId }, update: { lastUpdatedByUserId: userId } });
       await tx.buyerInsuranceRequirement.create({ data: { workspaceId: workspace.id, propertyId, ...input, dueAt: dateValue(input.dueAt), recordedByUserId: userId, lastUpdatedByUserId: userId } });
       await this.reconcile(tx, workspace.id, checklist.id, userId, now);
@@ -255,6 +261,7 @@ export class BuyerInsuranceService {
     const status = input.status ?? item.status;
     const now = new Date();
     await prisma.$transaction(async (tx) => {
+      await lockBuyerPlan(tx, propertyId);
       await tx.buyerInsuranceRequirement.update({ where: { id: requirementId }, data: { ...input, dueAt: dateValue(input.dueAt), resolvedAt: ['RESOLVED', 'WAIVED'].includes(status) ? item.resolvedAt ?? now : null, lastUpdatedByUserId: userId } });
       const workspace = await tx.buyerInsuranceWorkspace.findUniqueOrThrow({ where: { id: item.workspaceId } });
       await this.reconcile(tx, workspace.id, workspace.checklistId, userId, now);
