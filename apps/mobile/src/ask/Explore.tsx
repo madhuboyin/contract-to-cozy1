@@ -12,7 +12,7 @@ import { Group, Row } from '../ui/List';
 import { useReducedMotion } from '../ui/motion';
 import { Bone, BoneRows, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
-import { HEADING, lift, useTheme } from '../ui/theme';
+import { HEADING, lift, NUMS, useTheme } from '../ui/theme';
 import { BUYING_SECTIONS, isBuying, purchaseTools, toolRequest, usePurchase, type Tool } from './buying';
 import type { AskRequest } from './decode';
 import { countOf, partsOf, plainGroups, ideaIcon, saysOf } from './plainIdeas';
@@ -26,16 +26,33 @@ export type ExplorePage = { at: 'all' } | { at: 'purchase'; id?: string } | { at
 export function ExploreCards({ topics, buying, loading, onOpen }: { buying?: boolean; topics: Topic[]; loading: boolean; onOpen(page: ExplorePage): void }) {
   const theme = useTheme();
   const { fontScale } = useWindowDimensions();
-  const card = (key: string, icon: IconName, label: string, detail: string, page: ExplorePage) => (
-    <Tap key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} accessibilityHint="Shows what you can ask" onPress={() => onOpen(page)}
-      style={({ pressed }) => [styles.card, fontScale > 1.3 && styles.wide, { backgroundColor: theme.surface, opacity: pressed ? 0.8 : 1 }, lift(theme)]}>
-      <IconTile name={icon} size={40} />
-      <View>
-        <Text style={[styles.cardLabel, { color: theme.text }]}>{label}</Text>
-        <Text style={[styles.small, { color: theme.muted }]}>{detail}</Text>
-      </View>
-    </Tap>
-  );
+  const badgeFor = (detail: string): string | null => {
+    const pct = /\b(\d{1,3}%)/.exec(detail);
+    if (pct) return pct[1];
+    const count = /^(\d+)\b/.exec(detail.trim());
+    return count ? count[1] : null;
+  };
+  const card = (key: string, icon: IconName, label: string, detail: string, page: ExplorePage) => {
+    const badge = badgeFor(detail);
+    const tint = iconTint(theme, icon);
+    return (
+      <Tap key={key} accessibilityRole="button" accessibilityLabel={`${label}. ${detail}`} accessibilityHint="Shows what you can ask" onPress={() => onOpen(page)}
+        style={({ pressed }) => [styles.card, fontScale > 1.3 && styles.wide, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.8 : 1 }, lift(theme)]}>
+        <View style={styles.cardTop}>
+          <IconTile name={icon} size={38} />
+          {badge ? (
+            <View style={[styles.badge, { backgroundColor: tint.bg }]}>
+              <Text style={[styles.badgeText, NUMS, { color: tint.fg }]}>{badge}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View>
+          <Text style={[styles.cardLabel, { color: theme.text }]}>{label}</Text>
+          <Text style={[styles.small, { color: theme.muted }]}>{detail}</Text>
+        </View>
+      </Tap>
+    );
+  };
   return (
     <View style={styles.explore}>
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>Explore</Text>
@@ -250,7 +267,10 @@ const styles = StyleSheet.create({
   explore: { paddingHorizontal: 14, paddingTop: 8, gap: 12 },
   heading: { ...HEADING, fontSize: 20, lineHeight: 28, paddingHorizontal: 6 },
   cards: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  card: { flexGrow: 1, flexBasis: '45%', borderRadius: 28, padding: 16, gap: 12, minHeight: 124, justifyContent: 'space-between' },
+  card: { flexGrow: 1, flexBasis: '45%', borderRadius: 24, borderWidth: StyleSheet.hairlineWidth, padding: 15, gap: 12, minHeight: 124, justifyContent: 'space-between' },
+  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  badge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  badgeText: { fontSize: 12, lineHeight: 16, fontWeight: '700' },
   waiting: { opacity: 0.6 },
   wide: { flexBasis: '100%', minHeight: 0 },
   cardLabel: { fontSize: 16, lineHeight: 22, fontWeight: '600' },

@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, T
 import { api } from '../services';
 import { useOnline } from '../state/connection';
 import { HomeScene, useSceneLook } from '../ui/HomeScene';
+import { HealthRings } from '../ui/HealthRings';
 import { Bone, Skeleton } from '../ui/Skeleton';
 import { Tap } from '../ui/Tap';
 import { Icon, iconFor, iconTint, IconTile } from '../ui/Icon';
@@ -186,6 +187,9 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const boughtFirst = !!bought && !unavailable && (buying ? !top : now === 0);
   // Something started comes before something to plan for, never before something to do now or a check that failed.
   const goingFirst = !!going && !unavailable && now === 0;
+  const totalActions = (list?.attentionCounts ? list.attentionCounts.now + list.attentionCounts.soon : null) ?? attention.length;
+  const carePct = totalActions > 0 ? Math.max(0, Math.min(100, Math.round(((totalActions - now) / totalActions) * 100))) : 100;
+  const showHealthCard = !buying && !pending && !settingUp && !unavailable && percent !== null;
   return (
     <View style={styles.fill}>
     {/* More of the same sky shows when the page is pulled down. */}
@@ -283,6 +287,40 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       {boughtFirst ? null : bought}
       {purchase.failed ? <Text style={[styles.body, styles.note, { color: theme.muted }]}>We couldn’t check your purchase just now. Pull down to try again.</Text> : null}
       {goingFirst ? null : carryOn}
+      {showHealthCard ? (
+        <Tap accessibilityRole="button" accessibilityLabel={`Home Health: Record ${percent}% complete, Care ${carePct}% on track`} accessibilityHint="Opens your home record"
+          onPress={() => setExplore({ at: 'topic', id: 'HOME_RECORD' })}
+          style={({ pressed }) => [styles.healthCard, { backgroundColor: theme.surface, borderColor: theme.border, opacity: pressed ? 0.85 : 1 }, lift(theme)]}>
+          <HealthRings
+            size={68}
+            stroke={7}
+            gap={4}
+            rings={[
+              { percent: percent ?? 0, color: theme.brand, track: theme.brand + '22' },
+              { percent: carePct, color: carePct >= 70 ? theme.positive : theme.caution, track: (carePct >= 70 ? theme.positive : theme.caution) + '22' },
+            ]}
+          />
+          <View style={styles.healthBody}>
+            <View style={styles.healthTop}>
+              <Text style={[styles.healthKicker, { color: theme.brand }]}>HOME HEALTH</Text>
+              <Icon name="next" size={16} color={theme.muted} />
+            </View>
+            <View style={styles.healthMetrics}>
+              <View style={styles.healthMetricRow}>
+                <View style={[styles.glanceDot, { backgroundColor: theme.brand }]} />
+                <Text style={[styles.healthLabel, { color: theme.muted }]}>Record</Text>
+                <Text style={[styles.healthValue, NUMS, { color: theme.text }]}>{percent}%</Text>
+              </View>
+              <View style={styles.healthMetricRow}>
+                <View style={[styles.glanceDot, { backgroundColor: carePct >= 70 ? theme.positive : theme.caution }]} />
+                <Text style={[styles.healthLabel, { color: theme.muted }]}>Care</Text>
+                <Text style={[styles.healthValue, NUMS, { color: theme.text }]}>{carePct}%</Text>
+                {now > 0 ? <Text style={[styles.healthSub, NUMS, { color: theme.muted }]}>· {now} urgent</Text> : null}
+              </View>
+            </View>
+          </View>
+        </Tap>
+      ) : null}
       {!showWeek || pending || settingUp ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
       </View>
       <View style={styles.shortcuts}>
@@ -347,6 +385,15 @@ const styles = StyleSheet.create({
   glancePill: { flexDirection: 'row', alignItems: 'center', gap: 7, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 13, paddingVertical: 8 },
   glanceDot: { width: 8, height: 8, borderRadius: 4 },
   glanceText: { fontSize: 13, fontWeight: '600' },
+  healthCard: { flexDirection: 'row', alignItems: 'center', borderRadius: 28, borderWidth: StyleSheet.hairlineWidth, padding: 16, gap: 16 },
+  healthBody: { flex: 1, gap: 6 },
+  healthTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  healthKicker: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.7 },
+  healthMetrics: { gap: 4 },
+  healthMetricRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  healthLabel: { fontSize: 14, lineHeight: 19, fontWeight: '500' },
+  healthValue: { ...HEADING, fontSize: 17, lineHeight: 21 },
+  healthSub: { fontSize: 13, lineHeight: 18 },
   card: { borderRadius: 32, padding: 20, gap: 16 },
   going: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16 },
   goingTitle: { ...HEADING, fontSize: 18, lineHeight: 25 },

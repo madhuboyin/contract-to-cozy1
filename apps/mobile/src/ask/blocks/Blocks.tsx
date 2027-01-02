@@ -273,6 +273,12 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const neutralPanel = isEmptyState || (block.tone !== 'POSITIVE' && block.tone !== 'CRITICAL');
   const showWarningMark = !!mark && !subject && !isEmptyState;
   const statusBoardMatch = block.id === 'status-board-summary' ? /(\d+)\s+need action,\s*(\d+)\s+to monitor,\s*(\d+)\s+in good shape/i.exec(displayHeadline) : null;
+  const healthCategory = block.id === 'status-board-summary' ? { label: 'EQUIPMENT HEALTH', icon: 'wrench' as IconName, color: theme.brand }
+    : /^oracle-|^appliance-oracle/i.test(block.id) || /\bappliances? analyzed\b/i.test(displayHeadline) ? { label: 'APPLIANCE ORACLE', icon: 'alert' as IconName, color: theme.caution }
+    : /^refinance-/i.test(block.id) ? { label: 'REFINANCE RADAR', icon: 'dollar' as IconName, color: theme.brand }
+    : /^ownership-cost/i.test(block.id) ? { label: 'OWNERSHIP COSTS', icon: 'dollar' as IconName, color: theme.brand }
+    : null;
+  const statusTotal = statusBoardMatch ? Number(statusBoardMatch[1]) + Number(statusBoardMatch[2]) + Number(statusBoardMatch[3]) : 0;
   const closingBlockerMatch = block.id === 'buyer-closing-day-summary' ? /\b(\d+)\s+blockers?\s+remains?\b/i.exec(displayHeadline) : null;
   const closingItemsMatch = block.id === 'buyer-closing-day-summary' && line ? /\b(\d+)\s+things?\s+(?:is|are)\s+still\s+needed\b/i.exec(line) : null;
   return (
@@ -280,6 +286,12 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       {panel ? <View style={[styles.panelArt, { backgroundColor: neutralPanel ? theme.subtle : theme.surface }]}>{/* With no subject to name beside it, the mark is the picture (except ordinary empty states, which keep a neutral subject icon). */}
         <Icon name={showWarningMark ? mark : icon} size={48} color={showWarningMark ? tone : tint.fg} strokeWidth={1.4} /></View> : null}
       <View style={panel ? styles.panelHead : null}>
+      {healthCategory && !subject ? (
+        <View style={[styles.healthCategoryRow, panel && styles.besideArt]}>
+          <Icon name={healthCategory.icon} size={13} color={healthCategory.color} />
+          <Text style={[styles.healthCategoryText, { color: healthCategory.color }]}>{healthCategory.label}</Text>
+        </View>
+      ) : null}
       {subject ? (
         <View style={[styles.inline, styles.besideArt]}>
           {mark ? <Icon name={mark} color={tone} size={20} /> : null}
@@ -292,20 +304,29 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
       </View>
       </View>
       {statusBoardMatch ? (
-        <View style={styles.refiStrip}>
-          {[
-            { label: 'Action', value: statusBoardMatch[1], color: Number(statusBoardMatch[1]) > 0 ? theme.caution : theme.muted },
-            { label: 'Monitor', value: statusBoardMatch[2], color: Number(statusBoardMatch[2]) > 0 ? theme.info : theme.muted },
-            { label: 'Good', value: statusBoardMatch[3], color: Number(statusBoardMatch[3]) > 0 ? theme.positive : theme.muted },
-          ].map(stat => (
-            <View key={stat.label} accessible accessibilityLabel={`${stat.label}: ${stat.value}`} style={[styles.refiStat, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-              <View style={styles.legendItem}>
-                <View style={[styles.legendDot, { backgroundColor: stat.color }]} />
-                <Text style={[styles.tiny, { color: theme.muted }]}>{stat.label}</Text>
+        <View style={styles.statusBoardKpiWrap}>
+          <View style={styles.refiStrip}>
+            {[
+              { label: 'ACTION', value: statusBoardMatch[1], color: Number(statusBoardMatch[1]) > 0 ? theme.caution : theme.muted },
+              { label: 'MONITOR', value: statusBoardMatch[2], color: Number(statusBoardMatch[2]) > 0 ? theme.info : theme.muted },
+              { label: 'GOOD', value: statusBoardMatch[3], color: Number(statusBoardMatch[3]) > 0 ? theme.positive : theme.muted },
+            ].map(stat => (
+              <View key={stat.label} accessible accessibilityLabel={`${stat.label}: ${stat.value}`} style={[styles.refiStat, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={styles.legendItem}>
+                  <View style={[styles.legendDot, { backgroundColor: stat.color }]} />
+                  <Text style={[styles.microLabel, { color: theme.muted }]}>{stat.label}</Text>
+                </View>
+                <Text style={[styles.kpiHeroValue, { color: theme.text }]}>{stat.value}</Text>
               </View>
-              <Text style={[styles.refiStatValue, { color: theme.text }]}>{stat.value}</Text>
+            ))}
+          </View>
+          {statusTotal > 0 ? (
+            <View style={[styles.stackedBar, { backgroundColor: theme.subtle }]}>
+              {Number(statusBoardMatch[1]) > 0 ? <View style={[styles.stackedSlice, { flex: Number(statusBoardMatch[1]), backgroundColor: theme.caution }]} /> : null}
+              {Number(statusBoardMatch[2]) > 0 ? <View style={[styles.stackedSlice, { flex: Number(statusBoardMatch[2]), backgroundColor: theme.info }]} /> : null}
+              {Number(statusBoardMatch[3]) > 0 ? <View style={[styles.stackedSlice, { flex: Number(statusBoardMatch[3]), backgroundColor: theme.positive }]} /> : null}
             </View>
-          ))}
+          ) : null}
         </View>
       ) : null}
       {line ? <Prose text={line} color={quiet ? theme.muted : theme.text} theme={theme} /> : null}
@@ -2803,6 +2824,11 @@ const styles = StyleSheet.create({
   refiStrip: { flexDirection: 'row', gap: 8 },
   refiStat: { flex: 1, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, paddingVertical: 10, gap: 2 },
   refiStatValue: { ...HEADING, ...NUMS, fontSize: 17, lineHeight: 22 },
+  kpiHeroValue: { ...HEADING, ...NUMS, fontSize: 24, lineHeight: 29, letterSpacing: -0.3 },
+  microLabel: { fontSize: 10, lineHeight: 14, fontWeight: '700', letterSpacing: 0.6 },
+  healthCategoryRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginBottom: 2 },
+  healthCategoryText: { fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.7 },
+  statusBoardKpiWrap: { gap: 8 },
   refiRowValue: { ...HEADING, ...NUMS, fontSize: 15, lineHeight: 21 },
   dateTile: { width: 44, height: 44, borderRadius: 13, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 3 },
   dateTileHead: { width: '100%', paddingVertical: 2, alignItems: 'center' },
