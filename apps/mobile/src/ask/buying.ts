@@ -32,11 +32,11 @@ const FINANCING = tool('financing', 'Financing', 'What financing items could del
 const ESTIMATES = tool('estimates', 'Loan estimates', 'Show my loan estimates', 'BUYER_LOAN_ESTIMATES', 'compare', ['lender offers', 'rates']);
 const INSURANCE = tool('insurance', 'Insurance for closing', 'Show my insurance quotes for closing', 'BUYER_INSURANCE_READINESS', 'shield', ['binder', 'homeowners insurance']);
 const TITLE = tool('title', 'Title and escrow', 'What is still open with title or escrow?', 'BUYER_TITLE_ESCROW_READINESS', 'box', ['survey', 'hoa']);
-const PAPERS = tool('documents', 'Closing documents', 'Which closing documents need review?', 'BUYER_DOCUMENT_READINESS', 'document', ['paperwork']);
+const PAPERS = tool('documents', 'Closing documents', 'Which closing documents need review?', 'BUYER_DOCUMENT_READINESS', 'document', ['paperwork', 'inspection report', 'purchase agreement', 'contract documents']);
 const DISCLOSURE = tool('disclosure', 'Closing Disclosure and funds', 'What changed in my Closing Disclosure?', 'BUYER_DISCLOSURE_FUNDS_READINESS', 'receipt', ['cash to close', 'wire']);
 const WALKTHROUGH = tool('walkthrough', 'Final walkthrough', 'What is left for my final walkthrough?', 'BUYER_WALKTHROUGH_READINESS', 'eye');
 const CLOSING = tool('closing', 'Closing day', 'What do I need for closing day?', 'BUYER_CLOSING_DAY_READINESS', 'home', ['what to bring']);
-const MOVE = tool('move', 'Moving tasks', 'How is my move progressing?', 'BUYER_MOVE_STATUS', 'box', ['movers', 'utilities']);
+const MOVE = tool('move', 'Moving tasks', 'How is my move progressing?', 'BUYER_MOVE_STATUS', 'box', ['movers', 'utilities', 'possession']);
 const COSTS = tool('costs', 'First 90 days’ costs', 'What could cost me money in the first 90 days?', 'BUYER_COST_READINESS', 'money');
 const LEFT = tool('left', 'What’s left to do', 'Show my remaining purchase tasks', 'BUYER_PLAN_STATUS', 'check', ['first steps']);
 
@@ -45,16 +45,27 @@ const REPAIRS = tool('repairs', 'Repairs from your inspection', 'Show my open in
 const FILES = tool('files', 'Purchase documents', 'Show my documents', 'DOCUMENT_LOOKUP', 'document', ['closing papers', 'deed', 'disclosure']);
 
 export type PurchaseStage = 'buying' | 'owned';
-/** Everything for a purchase, in the order it comes up. After closing only what is still ahead. */
+const AFFORD = tool('afford', 'Affordability', 'How much home can I afford?', 'BUYER_GUIDANCE', 'money', ['budget']);
+
+// The selected property's journey is available independently of the plan details.
+export function isBuying(journey: ConciergeHomeView['journeyContext'] | undefined) {
+  return journey?.state === 'AVAILABLE' && (journey.ownershipState === 'SHOPPING' || journey.ownershipState === 'UNDER_CONTRACT'
+    || (journey.operatingMode === 'BUYING' && (!journey.ownershipState || journey.ownershipState === 'UNKNOWN')));
+}
+
+export const BUYING_SECTIONS = [
+  { title: 'My purchase', detail: 'Next steps and deadlines', tools: [NEXT, DATES, CONTRACT] },
+  { title: 'Inspection & negotiation', detail: 'Findings and repairs', tools: [INSPECTION, DECIDE, NEGOTIATE] },
+  { title: 'Financing', detail: 'Loan estimates and budget', tools: [FINANCING, ESTIMATES, AFFORD] },
+  { title: 'Insurance & title', detail: 'Quotes and escrow', tools: [INSURANCE, TITLE] },
+  { title: 'Documents', detail: 'Contracts and reports', tools: [PAPERS] },
+  { title: 'Closing', detail: 'Funds and walkthrough', tools: [DISCLOSURE, WALKTHROUGH, CLOSING] },
+  { title: 'Moving in', detail: 'Possession and early costs', tools: [MOVE, COSTS] },
+];
+
 export const purchaseTools = (stage: PurchaseStage): Array<{ title: string; tools: Tool[] }> => (stage === 'owned'
   ? [{ title: 'Your first 90 days', tools: [LEFT, MOVE, COSTS] }, { title: 'From your purchase', tools: [REPAIRS, FILES] }]
-  : [
-    { title: 'Where it stands', tools: [NEXT, DATES, CONTRACT] },
-    { title: 'Inspection', tools: [INSPECTION, DECIDE, NEGOTIATE] },
-    { title: 'Loan, insurance and title', tools: [FINANCING, ESTIMATES, INSURANCE, TITLE] },
-    { title: 'Closing', tools: [PAPERS, DISCLOSURE, WALKTHROUGH, CLOSING] },
-    { title: 'Moving in', tools: [MOVE, COSTS] },
-  ]);
+  : BUYING_SECTIONS);
 export const toolRequest = (t: Pick<Tool, 'message' | 'operationId'>): AskRequest => ({ message: t.message, launchContext: { surface: 'MOBILE_ASK', operationId: t.operationId } });
 
 const PHASES: Record<string, { label: string; tools: Tool[] }> = {

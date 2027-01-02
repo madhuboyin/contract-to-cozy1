@@ -13,7 +13,7 @@ import { dueWord } from './due';
 import { ExploreCards, ExploreScreen, type ExplorePage } from './Explore';
 import { inOrder } from './exploreIdeas';
 import { HomeWeekCard } from './HomeWeek';
-import { usePurchase } from './buying';
+import { isBuying, usePurchase } from './buying';
 import { PurchaseCard } from './PurchaseCard';
 import type { ConciergeHomeView } from './contracts';
 import type { AskRequest, LaunchContext } from './decode';
@@ -37,6 +37,16 @@ const NO_LABELS: Pick<WalkState, 'items' | 'checked'> = { items: [], checked: tr
 /** What the server ranked as needing attention, without what it says is settled, hidden or out of date. */
 export function attentionItems(list: ConciergeHomeView['priorityList'] | undefined) {
   return (list?.items ?? []).filter(i => !i.suppressed && !i.completed && !i.unavailable && !i.stale && i.consumerPriority !== 'NO_ACTION');
+}
+
+// SAFETY_FLOOR compares adjacent items, so the last (or only) emergency can lack it.
+// Preserve urgent incident, recall and inspection records even when their titles are generic.
+function buyerAlert(item: ReturnType<typeof attentionItems>[number]) {
+  if (item.comparativeReasonCodes?.includes('SAFETY_FLOOR')) return true;
+  if (item.consumerPriority !== 'DO_NOW') return false;
+  return /^(incident|recall|inspection-finding):/.test(item.homeActionId)
+    || item.subject?.kind === 'EVENT'
+    || (cannotWait(item) && /\b(?:gas (?:leak|smell)|smell (?:of )?gas|carbon monoxide|electrical hazard|active flooding|active fire)\b/i.test(item.title));
 }
 
 /** As much as one line of half a card holds. The card has already said what it is about. */
@@ -106,21 +116,27 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       if (timer) clearTimeout(timer);
     };
   }, [propertyId, Boolean(onSetupLater), online]); // eslint-disable-line react-hooks/exhaustive-deps
+  const journey = concierge.data?.journeyContext;
+  const stage = journey?.state === 'AVAILABLE' ? journey.ownershipState : null;
+  const selling = stage === 'PREPARING_TRANSFER';
+  const buying = isBuying(journey);
+  const purchase = usePurchase(propertyId, journey);
+  const showWeek = !buying && !concierge.isPending;
   // Read again each time Home opens, so a task just finished is not still listed as due. A server without it answers 404: no card.
-  const week = useQuery({ queryKey: ['home-week', propertyId], queryFn: ({ signal }) => api.ask.homeWeek(propertyId, signal), staleTime: 0, retry: false });
+  const week = useQuery({ queryKey: ['home-week', propertyId], enabled: showWeek, queryFn: ({ signal }) => api.ask.homeWeek(propertyId, signal), staleTime: 0, retry: false });
   const list = concierge.data?.priorityList;
   // A home that was just added has seasonal work "overdue" from its first day. Setting it up comes first, and only what can't wait is shown with it.
   const percent = filledIn(concierge.data);
-  const settingUp = !!onSetupLater && !concierge.isPending && offersSetup(percent);
-  const attention = attentionItems(list).filter(i => !settingUp || cannotWait(i));
+  const settingUp = !buying && !!onSetupLater && !concierge.isPending && offersSetup(percent);
+  const attention = attentionItems(list).filter(i => buying ? buyerAlert(i) : !settingUp || cannotWait(i));
   const top = attention[0];
   // Both are waited for, so the card under a finger is never swapped for another.
-  const pending = concierge.isPending || (online && !labels.checked);
+  const pending = concierge.isPending || (!buying && online && !labels.checked);
   // The questions sit under the week, so they wait for it too.
-  const settling = online && (pending || week.isPending);
-  const going = pending ? null : pickUp(concierge.data, labels.items);
+  const settling = online && (pending || (buying ? purchase.pending : showWeek && week.isPending));
+  const going = pending || buying ? null : pickUp(concierge.data, labels.items);
   // The list holds only the few shown; the server says how many there are in all, the number the full list opens with.
-  const now = (settingUp ? undefined : list?.attentionCounts?.now) ?? attention.filter(i => i.consumerPriority === 'DO_NOW').length;
+  const now = (settingUp || buying ? undefined : list?.attentionCounts?.now) ?? attention.filter(i => i.consumerPriority === 'DO_NOW').length;
   // Each question goes with what the server said it is about (web AskWorkspace runPrompt); its words alone can be refused.
   const featured: AskRequest[] = (concierge.data?.featuredPrompts ?? []).map(p => ({
     message: p.question, launchContext: { surface: 'MOBILE_ASK', ...p.context, ...(p.operationId ? { operationId: p.operationId } : {}) },
@@ -135,17 +151,12 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const failed = !concierge.data && concierge.errorUpdateCount > 0;
   const unavailable = failed || list?.state === 'UNAVAILABLE' || (!pending && !list) || (!top && !!list?.items.some(i => i.unavailable || i.stale));
-  const journey = concierge.data?.journeyContext;
-  const stage = journey?.state === 'AVAILABLE' ? journey.ownershipState : null;
-  const selling = stage === 'PREPARING_TRANSFER';
-  const buying = stage === 'SHOPPING' || stage === 'UNDER_CONTRACT';
-  const purchase = usePurchase(propertyId, journey);
   const setup = stage === 'RECENT_OWNER' || (journey?.state === 'AVAILABLE' && journey.entryPath === 'NEW_HOME_SETUP');
   const size = purchase.card?.stage === 'buying' && fontScale <= 1.3 ? 'buying' : going || purchase.card || now > 0 || fontScale > 1.3 ? 'small' : !pending && !unavailable && !top ? 'calm' : 'full';
   const scene = insets.top + Math.max(SCENE[size], words + HOUSE[size]);
-  const reason = attention.length > 1 && list?.items[0] === top && list.items[1] === attention[1] ? top?.comparativeReasonCodes?.map(code => reasons.get(code)).find(Boolean) : undefined;
+  const reason = !buying && attention.length > 1 && list?.items[0] === top && list.items[1] === attention[1] ? top?.comparativeReasonCodes?.map(code => reasons.get(code)).find(Boolean) : undefined;
   const deadline = top?.deadlineAt ? Date.parse(top.deadlineAt) : NaN;
-  const heading = now > 1 ? `${now}${list?.truncated && !list.attentionCounts ? '+' : ''} things need attention now` : top?.title;
+  const heading = !buying && now > 1 ? `${now}${list?.truncated && !list.attentionCounts ? '+' : ''} things need attention now` : top?.title;
   const ask = (label: string, request: AskRequest, primary?: boolean) => (
     <Tap accessibilityRole="button" accessibilityLabel={label} disabled={!online} accessibilityState={{ disabled: !online }} onPress={() => onPrompt(request)}
       style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
@@ -168,8 +179,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
   ) : null;
   const bought = purchase.card ? <PurchaseCard key="purchase" purchase={purchase.card} disabled={!online} onPrompt={onPrompt} onAll={() => setExplore({ at: 'purchase' })} /> : null;
   // An active purchase leads on the porch unless a safety-floor home alert needs immediate attention.
-  const safetyUrgent = !!top?.comparativeReasonCodes?.includes('SAFETY_FLOOR');
-  const boughtFirst = !!bought && !unavailable && ((purchase.card?.stage === 'buying' && !safetyUrgent) || now === 0);
+  const boughtFirst = !!bought && !unavailable && (buying ? !top : now === 0);
   // Something started comes before something to plan for, never before something to do now or a check that failed.
   const goingFirst = !!going && !unavailable && now === 0;
   return (
@@ -179,7 +189,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
     <ScrollView testID="home-page" keyboardShouldPersistTaps="handled" scrollEventThrottle={32} onScroll={e => onUnder?.(e.nativeEvent.contentOffset.y > scene - insets.top - 24)}
       contentContainerStyle={{ flexGrow: 1, backgroundColor: theme.background, paddingBottom: insets.bottom + 12 }}
       refreshControl={<RefreshControl refreshing={pulled} tintColor={theme.text} colors={[theme.brand]} progressViewOffset={insets.top}
-        onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), week.refetch(), ...(purchase.card || purchase.failed ? [purchase.reload()] : [])]).finally(() => setPulled(false)); }} />}>
+        onRefresh={() => { setPulled(true); void Promise.all([concierge.refetch(), ...(showWeek ? [week.refetch()] : []), ...(purchase.card || purchase.failed ? [purchase.reload()] : [])]).finally(() => setPulled(false)); }} />}>
       <HomeScene height={scene + 60} state={state} small={size === 'small'} />
       <View style={[styles.hello, styles.column, { paddingTop: insets.top + 4, minHeight: scene }]}>
         <View onLayout={e => setWords(Math.ceil(e.nativeEvent.layout.height))}>
@@ -214,10 +224,10 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           </View>
         </View>
       ) : null}
-      {settingUp && !top && !unavailable ? null : <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
+      {(buying ? !top : settingUp && !top && !unavailable) ? null : <View style={[styles.card, { backgroundColor: theme.surface }, lift(theme)]}>
         {pending ? (
           <Skeleton label="Checking what needs attention"><Bone width="78%" height={24} /><Bone width="52%" /><View style={styles.buttons}><View style={styles.fill}><Bone width="100%" height={50} /></View><View style={styles.fill}><Bone width="100%" height={50} /></View></View></Skeleton>
-        ) : unavailable ? (
+        ) : unavailable && !buying ? (
           <>
             <Text style={[styles.body, { color: theme.text }]}>We couldn’t check what needs attention.</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Try again" disabled={concierge.isFetching} onPress={() => void concierge.refetch()}
@@ -229,7 +239,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           <>
             <View style={styles.words}>
               <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{heading}</Text>
-              {now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>First: {top.title}</Text> : null}
+              {!buying && now > 1 ? <Text style={[styles.body, { color: theme.muted }]}>First: {top.title}</Text> : null}
               {reason ? <Text style={[styles.body, { color: theme.muted }]}>{reason}</Text> : null}
               {Number.isFinite(deadline) ? (
                 <Text style={[styles.small, { color: theme.muted }]}>{dueWord(top.deadlineAt!)} {new Date(deadline).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
@@ -237,7 +247,7 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
             </View>
             <View style={styles.buttons}>
               {ask(buttonFor(top.cta?.label, top.subject?.kind === 'PROPERTY' ? undefined : top.subject?.label), { message: top.askQuestion, launchContext: { ...ATTENTION, entityType: 'HOME_ACTION', entityId: top.homeActionId, actionId: top.homeActionId } }, true)}
-              {attention.length > 1 ? ask('All home actions', SEE_ALL) : null}
+              {!buying && attention.length > 1 ? ask('All home actions', SEE_ALL) : null}
             </View>
           </>
         ) : <Text style={[styles.body, { color: theme.text }]}>Nothing needs attention right now.</Text>}
@@ -245,10 +255,10 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
       {boughtFirst ? null : bought}
       {purchase.failed ? <Text style={[styles.body, styles.note, { color: theme.muted }]}>We couldn’t check your purchase just now. Pull down to try again.</Text> : null}
       {goingFirst ? null : carryOn}
-      {pending || settingUp ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
+      {!showWeek || pending || settingUp ? null : <HomeWeekCard week={week.data} failed={!week.data && week.isError && !(week.error instanceof ApiError && week.error.status === 404)} disabled={!online} onPrompt={onPrompt} />}
       </View>
       <View style={styles.shortcuts}>
-        {!settling && !going && !unavailable && !now && !bought && !purchase.pending && (selling || buying || setup || (stage !== 'ESTABLISHED_OWNER' && list?.state === 'NO_ACTION' && !week.data?.lines.length)) ? (
+        {!settling && !going && (buying || !unavailable) && !now && !bought && !purchase.pending && (selling || buying || setup || (stage !== 'ESTABLISHED_OWNER' && list?.state === 'NO_ACTION' && !week.data?.lines.length)) ? (
           <>
             <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{selling ? 'Prepare for handover' : buying ? 'Plan your purchase' : setup ? 'Settle into your home' : 'Where would you like to start?'}</Text>
             <View style={styles.buttons}>
@@ -266,28 +276,30 @@ export function FrontPorch({ firstName, propertyId, homeName, state, insets, lab
           </>
         ) : null}
       </View>
-      <ExploreCards topics={inOrder(concierge.data?.discoveryTopics)} loading={settling} onOpen={setExplore} />
-      <View style={styles.prompts}>
-        {/* Held open while loading, so a question never changes under a finger. */}
-        {settling ? [0, 1].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (more ? questions : questions.slice(0, PROMPTS_SHOWN)).map(request => {
-          const prompt = request.message;
-          const icon = iconFor(prompt);
-          const tint = iconTint(theme, icon);
-          return (
-            <Tap key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
-              onPress={() => onPrompt(request)} style={({ pressed }) => [styles.prompt, fontScale > 1.4 && styles.promptWide, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
-              <Icon name={icon} size={26} color={tint.fg} />
-              <Text style={[styles.promptText, { color: tint.fg }]}>{prompt}</Text>
-            </Tap>
-          );
-        })}
-      </View>
-      {!settling && questions.length > PROMPTS_SHOWN ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Fewer questions' : 'More questions'} accessibilityState={{ expanded: more }} onPress={() => setMore(v => !v)} style={styles.moreButton}>
-          <Text style={[styles.buttonText, { color: theme.brand }]}>{more ? 'Fewer questions' : 'More questions'}</Text>
-          <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />
-        </Pressable>
-      ) : null}
+      <ExploreCards buying={buying} topics={inOrder(concierge.data?.discoveryTopics)} loading={settling} onOpen={setExplore} />
+      {!buying && <>
+        <View style={styles.prompts}>
+          {/* Held open while loading, so a question never changes under a finger. */}
+          {settling ? [0, 1].map(i => <View key={i} style={[styles.prompt, { backgroundColor: theme.tints[i].bg, opacity: 0.5 }]} />) : (more ? questions : questions.slice(0, PROMPTS_SHOWN)).map(request => {
+            const prompt = request.message;
+            const icon = iconFor(prompt);
+            const tint = iconTint(theme, icon);
+            return (
+              <Tap key={prompt} accessibilityRole="button" accessibilityLabel={prompt} accessibilityHint="Asks this" disabled={!online} accessibilityState={{ disabled: !online }}
+                onPress={() => onPrompt(request)} style={({ pressed }) => [styles.prompt, fontScale > 1.4 && styles.promptWide, { backgroundColor: tint.bg, opacity: !online ? 0.5 : pressed ? 0.8 : 1 }]}>
+                <Icon name={icon} size={26} color={tint.fg} />
+                <Text style={[styles.promptText, { color: tint.fg }]}>{prompt}</Text>
+              </Tap>
+            );
+          })}
+        </View>
+        {!settling && questions.length > PROMPTS_SHOWN ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={more ? 'Fewer questions' : 'More questions'} accessibilityState={{ expanded: more }} onPress={() => setMore(v => !v)} style={styles.moreButton}>
+            <Text style={[styles.buttonText, { color: theme.brand }]}>{more ? 'Fewer questions' : 'More questions'}</Text>
+            <Icon name={more ? 'up' : 'down'} size={18} color={theme.brand} />
+          </Pressable>
+        ) : null}
+      </>}
       </View>
     </ScrollView>
     <ExploreScreen start={explore} propertyId={propertyId} onAsk={onPrompt} onClose={() => setExplore(null)} />

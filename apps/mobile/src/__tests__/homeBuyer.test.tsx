@@ -9,12 +9,13 @@ const mockStore = new Map<string, string>();
 jest.mock('expo-secure-store', () => ({ getItemAsync: async (k: string) => mockStore.get(k) ?? null, setItemAsync: async (k: string, v: string) => { mockStore.set(k, v); }, deleteItemAsync: async (k: string) => { mockStore.delete(k); } }));
 const mockList = jest.fn();
 const mockConcierge = jest.fn();
+const mockWeek = jest.fn(async () => ({ lines: [], unread: [] }));
 const mockPurchase = jest.fn();
 const mockConsidered = jest.fn();
 const mockRecent = jest.fn(async (..._: unknown[]) => ({ items: [], pinned: [], nextCursor: null }));
 jest.mock('../services', () => ({ api: { properties: { list: () => mockList() }, ask: {
   conciergeHome: () => mockConcierge(), purchase: (...a: unknown[]) => mockPurchase(...a), consideredHomes: () => mockConsidered(), recentSessions: (...a: unknown[]) => mockRecent(...a),
-  homeWeek: async () => ({ lines: [], unread: [] }),
+  homeWeek: () => mockWeek(),
 } } }));
 jest.mock('../auth/AuthProvider', () => ({ useAuth: () => ({ phase: 'signedIn' }) }));
 const mockRouter = { replace: jest.fn(), push: jest.fn(), back: jest.fn() };
@@ -45,7 +46,7 @@ const porch = async () => {
   return onPrompt;
 };
 
-beforeEach(() => { mockStore.clear(); forgetExplorePlace(); [mockList, mockConcierge, mockPurchase, mockConsidered, ...Object.values(mockRouter)].forEach(m => m.mockReset()); mockRecent.mockClear(); });
+beforeEach(() => { mockStore.clear(); forgetExplorePlace(); [mockList, mockConcierge, mockPurchase, mockConsidered, ...Object.values(mockRouter)].forEach(m => m.mockReset()); mockRecent.mockClear(); mockWeek.mockClear(); });
 
 describe('looking to buy', () => {
   test('someone with no home can start without an address; it is remembered, and signing out forgets it', async () => {
@@ -177,4 +178,92 @@ test('Explore has the purchase, and a search finds its parts', async () => {
   await fireEvent.changeText(screen.getByPlaceholderText(/./), 'escrow');
   await press(/^Title and escrow/);
   expect(onAsk).toHaveBeenCalledWith({ message: 'What is still open with title or escrow?', launchContext: { surface: 'MOBILE_ASK', operationId: 'BUYER_TITLE_ESCROW_READINESS' } });
+});
+
+const mixedView = (stage: string) => ({
+  ...view(stage, [{ homeActionId: 'winter', title: 'Winter checklist', consumerPriority: 'DO_NOW', askCategoryId: 'MAINTAIN' }]),
+  suggestedQuestions: ['Plan my upkeep'],
+  discoveryTopics: [{ id: 'HOME_CARE', label: 'Home care', order: 1, starters: [] }],
+  capabilityGroups: [{ id: 'SAVE', label: 'Reduce costs', description: 'Spending.', prompts: [
+    { id: 'save-tax', categoryId: 'SAVE', label: 'Property Tax Center', question: 'Appeal my property tax?', operationId: 'TAX', aliases: [] },
+  ] }],
+});
+
+test.each(['SHOPPING', 'UNDER_CONTRACT'])('%s shows buying topics without a weekly briefing or owner suggestions, even without plan details', async stage => {
+  mockConcierge.mockResolvedValue(mixedView(stage));
+  mockPurchase.mockRejectedValue(new ApiError('down', 500));
+  const ask = await porch();
+  await screen.findByText(/couldn’t check your purchase/);
+  expect(mockWeek).not.toHaveBeenCalled();
+  for (const text of ['Winter checklist', 'Home care', 'Plan my upkeep', 'Nothing needs attention right now.']) expect(screen.queryByText(text)).toBeNull();
+  for (const title of ['My purchase', 'Inspection & negotiation', 'Financing', 'Insurance & title', 'Documents', 'Closing', 'Moving in']) expect(screen.getByText(title)).toBeTruthy();
+  await press(/^Financing\./);
+  await press('Affordability');
+  expect(ask).toHaveBeenCalledWith({ message: 'How much home can I afford?', launchContext: { surface: 'MOBILE_ASK', operationId: 'BUYER_GUIDANCE' } });
+});
+
+test('buyer Explore replaces a stale owner topic and excludes owner shortcuts and search results', async () => {
+  mockConcierge.mockResolvedValue(mixedView('UNDER_CONTRACT'));
+  mockPurchase.mockResolvedValue(plan());
+  const onAsk = jest.fn();
+  await render(client(<ExploreScreen start={{ at: 'topic', id: 'HOME_CARE' }} propertyId="p1" onAsk={onAsk} onClose={jest.fn()} />));
+  await screen.findByText('Your purchase');
+  for (const text of ['What needs me', 'Home care', 'Find a document', 'Reduce costs']) expect(screen.queryByText(text)).toBeNull();
+  expect(screen.getByText('Call 911')).toBeTruthy();
+  await press(/^Insurance & title/);
+  expect(screen.getByText('Insurance for closing')).toBeTruthy();
+  await press('Back');
+  await fireEvent.changeText(screen.getByPlaceholderText(/./), 'property tax');
+  expect(screen.getByText(/Nothing matches/)).toBeTruthy();
+  await fireEvent.changeText(screen.getByPlaceholderText(/./), 'possession');
+  await press('Moving tasks');
+  expect(onAsk).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ operationId: 'BUYER_MOVE_STATUS' }) }));
+});
+
+test.each(['RECENT_OWNER', 'ESTABLISHED_OWNER'])('%s retains owner features after closing', async stage => {
+  mockConcierge.mockResolvedValue(mixedView(stage));
+  mockPurchase.mockResolvedValue(owned);
+  await porch();
+  await screen.findByText('Home care');
+  expect(mockWeek).toHaveBeenCalled();
+  expect(screen.getByText('Winter checklist')).toBeTruthy();
+  await press(/^More ideas/);
+  await screen.findByText('Reduce costs');
+  expect(screen.getByText('Find a document')).toBeTruthy();
+  if (stage === 'RECENT_OWNER') await screen.findByText('Your first 90 days');
+  else expect(mockPurchase).not.toHaveBeenCalled();
+});
+
+test('opening Explore from Conversations does not briefly offer owner actions while the journey loads', async () => {
+  let finish!: (value: unknown) => void;
+  mockConcierge.mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  mockPurchase.mockResolvedValue(plan());
+  await render(client(<ExploreScreen start={{ at: 'all' }} propertyId="p1" onAsk={jest.fn()} onClose={jest.fn()} />));
+  expect(screen.queryByText('What needs me')).toBeNull();
+  expect(screen.queryByText('Find a document')).toBeNull();
+  await act(async () => finish(mixedView('UNDER_CONTRACT')));
+  await screen.findByText('Your purchase');
+  expect(screen.queryByText('What needs me')).toBeNull();
+});
+
+test('a safety alert survives with no owner action count or link to the owner backlog', async () => {
+  const data = mixedView('UNDER_CONTRACT');
+  data.priorityList.items.unshift({ homeActionId: 'danger', title: 'Immediate hazard', askQuestion: 'Help', comparativeReasonCodes: ['SAFETY_FLOOR'], consumerPriority: 'DO_NOW' });
+  mockConcierge.mockResolvedValue({ ...data, priorityList: { ...data.priorityList, attentionCounts: { now: 7 } } });
+  mockPurchase.mockResolvedValue(plan());
+  await porch();
+  await screen.findByText('Immediate hazard');
+  expect(screen.queryByText('Winter checklist')).toBeNull();
+  expect(screen.queryByText('All home actions')).toBeNull();
+  expect(screen.queryByText(/7 things need attention/)).toBeNull();
+});
+
+test.each(['incident', 'recall', 'inspection-finding'])('a lone urgent %s stays visible without a comparative reason', async source => {
+  mockConcierge.mockResolvedValue(view('UNDER_CONTRACT', [{
+    homeActionId: source + ':1', title: 'Review immediately', askQuestion: 'Review this', comparativeReasonCodes: [], consumerPriority: 'DO_NOW',
+  }]));
+  mockPurchase.mockResolvedValue(plan());
+  await porch();
+  await screen.findByText('Inspection and loan');
+  expect(screen.getByText('Review immediately')).toBeTruthy();
 });

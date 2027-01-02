@@ -134,6 +134,7 @@ test('from Conversations, a choice closes both screens and is asked', async () =
   const onAsk = jest.fn(); const onClose = jest.fn();
   await render(inApp(<SessionDrawer visible propertyId="p1" activeSessionId="s" onClose={onClose} onOpen={jest.fn()} onNew={jest.fn()} onAsk={onAsk} onActiveRemoved={jest.fn()} />));
   await press(/^Explore/);
+  await screen.findByRole('button', { name: 'What needs me' });
   await press('What needs me');
   // Not at the same moment: iOS would leave Conversations open.
   expect(onClose).not.toHaveBeenCalled();

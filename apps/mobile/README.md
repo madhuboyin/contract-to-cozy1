@@ -144,3 +144,9 @@ Home uses the priority feed’s subject, comparative reasons and deadline when a
 - With a single shared JPEG and an empty composer, Check photo for issues prepares an editable question. The existing authorized image service determines what it can observe. A routine observation can lead to a proposed inspection task via the normal Ask form and confirmation. No model text is used as a command. Emergency or uncertain responses have no task shortcut. Photos are not automatically saved as evidence.
 
 All additions use existing routes. The Expo app adds no new backend operation, shared schema, client permission or external AI provider.
+
+## Home Buyer Explore
+
+The selected property's journey determines the mobile Explore catalog. Shopping and under-contract properties use the same buying sections for home cards, More ideas, Conversations, and search. The purchase summary supplies progress and next steps. If it fails to load, buyers can still browse the sections. The app skips homeowner briefings, routine priorities, setup suggestions, and home record shortcuts before closing. Emergency help remains available.
+
+Looking to buy without a property keeps its candidate comparison and general buying questions. Recent owners see first-90-days tools alongside homeowner content. Established owners keep their regular Explore catalog. A target closing date passing does not change ownership.
