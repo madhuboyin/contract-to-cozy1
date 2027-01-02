@@ -1,3 +1,5 @@
+import { answerProblem } from '../support/buyerPlanSetupCommand';
+import { dayField, momentSeed, movedTo, timeField } from '../support/homeMoment';
 import { buyerAppointmentText } from '../support/buyerAppointment';
 // The buyer's final walkthrough inside Ask (register P2 "Buyer Closing"; FRD v1.345). Reached only by the declared actions on the walkthrough readiness
 // answer. Every write is BuyerWalkthroughService's own method (the routes' calls), behind a review that names what changes and a confirmation bound to
@@ -37,15 +39,18 @@ async function loadWorkspace(userId: string, propertyId: string): Promise<Worksp
 }
 const wsVersion = (w: Workspace | null) => sha(`walkthrough:${w?.updatedAt ?? 'none'}:${w?.completedAt ?? ''}:${(w?.observations ?? []).map((o) => `${o.id}:${o.status}:${o.updatedAt}`).join('|')}:${(w?.issues ?? []).map((i) => `${i.id}:${i.status}:${i.updatedAt}`).join('|')}`);
 
-function formCapture(kind: WalkthroughFormKind, contextVersion: string, files: BuyerFileOptions, hasPhoto: boolean, entered?: Record<string, unknown>): AskCaptureRequest {
+/** The appointment an answer sets, or null when it is the one already recorded. */
+const walkthroughAt = (w: Workspace | null, d: Record<string, unknown>) => movedTo(w?.scheduledAt, d.scheduledDate, d.scheduledTime, 'APPOINTMENT');
+
+function formCapture(kind: WalkthroughFormKind, contextVersion: string, files: BuyerFileOptions, hasPhoto: boolean, scheduledAt: string | null, entered?: Record<string, unknown>): AskCaptureRequest {
   const sel = (key: string, labelText: string, pairs: ReadonlyArray<readonly [string, string]>, required = true) => ({ key, label: labelText, required, inputSchema: { type: 'SINGLE_SELECT' as const, options: options(pairs) } });
   const text = (key: string, labelText: string, max: number, required = true) => ({ key, label: labelText, required, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: max } });
   const long = (key: string, labelText: string) => ({ key, label: labelText, required: false, inputSchema: { type: 'LONG_TEXT' as const, maxLength: 2000 } });
   const photo = buyerFileField('WALKTHROUGH_PHOTO', 'Photo', files, hasPhoto);
   const yn = [['YES', 'Yes'], ['NO', 'No']] as const;
   const specs = {
-    WORKSPACE: { title: 'Update your final walkthrough plan', question: 'What changed?', fields: [
-      { key: 'scheduledDate', label: 'Walkthrough (local date and time)', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 35 } },
+    WORKSPACE: { title: 'Update your final walkthrough plan', question: 'Change what is different. Blank ones stay as they are.', fields: [
+      dayField('scheduledDate', 'Walkthrough day'), timeField('scheduledTime', 'Walkthrough time'),
       sel('accessConfirmed', 'Access to the home confirmed', yn, false), sel('utilitiesConfirmed', 'Utilities on for the walkthrough', yn, false),
     ] },
     OBSERVATION_ADD: { title: 'Record an observation', question: 'What did you look at?', fields: [
@@ -64,8 +69,10 @@ function formCapture(kind: WalkthroughFormKind, contextVersion: string, files: B
     ] },
   } as const;
   const spec = specs[kind];
-  const seed = kind === 'ISSUE_ADD' ? { blocking: 'NO' } : kind === 'OBSERVATION_ADD' ? { status: 'NOT_REVIEWED' } : {};
+  const seed = kind === 'ISSUE_ADD' ? { blocking: 'NO' } : kind === 'OBSERVATION_ADD' ? { status: 'NOT_REVIEWED' } : kind === 'WORKSPACE' ? momentSeed(scheduledAt, 'scheduledDate', 'scheduledTime') : {};
   return {
+    // A day and its time are answered together.
+    ...(kind === 'WORKSPACE' ? { presentation: 'FORM' as const } : {}),
     requirementId: `buyer-walkthrough-${kind.toLowerCase().replace(/_/g, '-')}-inputs`, captureKey: WALKTHROUGH_CAPTURE_KEYS[kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: spec.title, question: spec.question, helpText: 'Nothing is saved until you confirm. Ask does not tell you whether to close; your professionals do.',
     inputSchema: { type: 'GROUP', fields: spec.fields } as unknown as AskCaptureRequest['inputSchema'], currentAnswer: entered ?? seed, allowNotSure: false, sensitivity: 'STANDARD',
@@ -127,11 +134,11 @@ export async function walkthroughCommandResult(
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_WALKTHROUGH_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { walkthroughLaunch: { kind, entityId: launch.entityId, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'buyer-walkthrough-input', title: 'Your final walkthrough', body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(formKind, contextVersion, files, hasPhoto)], suggestions: [],
+      captureRequests: [formCapture(formKind, contextVersion, files, hasPhoto, w?.scheduledAt ?? null)], suggestions: [],
     };
   }
   const parsed = parseWalkthroughAnswer(formKind, supplied);
-  if (!parsed.success) return unavailable('BUYER_WALKTHROUGH_INPUT_INVALID', 'Check the details', parsed.error.issues[0]?.message?.startsWith('Choose who') ? 'Choose who is receiving the issue. Nothing has changed.' : 'Fill in what the form asks for. Nothing has changed.');
+  if (!parsed.success) return unavailable('BUYER_WALKTHROUGH_INPUT_INVALID', 'Check the details', `${answerProblem(parsed.error) ?? 'Fill in what the form asks for.'} Nothing has changed.`);
   const d = parsed.data as Record<string, string | undefined>;
   const photoTitle = await buyerFileTitle(propertyId, d.file);
   const spec = (() => {
@@ -139,7 +146,7 @@ export async function walkthroughCommandResult(
       case 'WORKSPACE': return {
         title: 'Update the walkthrough plan?', confirmLabel: 'Save the plan', description: 'This updates your walkthrough plan. It contacts no one.',
         fields: [
-          ...(d.scheduledDate ? [{ label: 'Walkthrough date', value: `${w?.scheduledAt ? buyerAppointmentText(w.scheduledAt) : 'Not set'} → ${buyerAppointmentText(String(d.scheduledDate))}` }] : []),
+          ...(walkthroughAt(w, d) ? [{ label: 'Walkthrough date', value: `${w?.scheduledAt ? buyerAppointmentText(w.scheduledAt) : 'Not set'} → ${buyerAppointmentText(walkthroughAt(w, d)!)}` }] : []),
           ...(d.accessConfirmed ? [{ label: 'Access confirmed', value: `${w?.accessConfirmedAt ? 'Yes' : 'No'} → ${d.accessConfirmed === 'YES' ? 'Yes' : 'No'}` }] : []),
           ...(d.utilitiesConfirmed ? [{ label: 'Utilities on', value: `${w?.utilitiesConfirmedAt ? 'Yes' : 'No'} → ${d.utilitiesConfirmed === 'YES' ? 'Yes' : 'No'}` }] : []),
         ],
@@ -169,7 +176,7 @@ export async function walkthroughCommandResult(
     parameters: { walkthroughCommand: { kind, entityId: launch.entityId }, walkthroughForm: supplied, walkthroughContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'buyer-walkthrough-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: 'DEFAULT', actions: [] }],
     confirmation: confirmation(`${kind.toLowerCase()}-${sha(JSON.stringify(supplied)).slice(0, 12)}`, spec),
-    captureRequests: [formCapture(formKind, contextVersion, files, hasPhoto, supplied)], suggestions: [],
+    captureRequests: [formCapture(formKind, contextVersion, files, hasPhoto, w?.scheduledAt ?? null, supplied)], suggestions: [],
   };
 }
 
@@ -206,7 +213,7 @@ async function confirmWalkthrough(ctx: ConfirmCapabilityContext): Promise<Confir
       const photo = d.file ? { evidenceDocumentId: d.file } : {};
       if (kind === 'WORKSPACE') {
         await BuyerWalkthroughService.update(userId, propertyId, {
-          ...(d.scheduledDate ? { scheduledAt: new Date(String(d.scheduledDate)).toISOString() } : {}),
+          ...(walkthroughAt(w, d) ? { scheduledAt: walkthroughAt(w, d) } : {}),
           ...(d.accessConfirmed ? { accessConfirmed: d.accessConfirmed === 'YES' } : {}),
           ...(d.utilitiesConfirmed ? { utilitiesConfirmed: d.utilitiesConfirmed === 'YES' } : {}),
         } as never);

@@ -1,5 +1,12 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.706 — The Closing Disclosure keeps its file, and appointments are a day and a time.**
+- **Closing Disclosure.** The draft form takes one optional file (`BUYER_FILES.CLOSING_DISCLOSURE`, kept as `sourceDocumentId`), in its own step. Saving figures alone keeps the file already attached. A new revision starts without one, because it is a new document. Nothing is read from it.
+- **Fixed: dates nobody could type.** The inspection plan and walkthrough forms asked for a date and time as text and took only `2027-03-12T14:30:00Z`. They now ask for a day and a time at the home (`support/homeMoment.ts`, shared with the closing appointment), open with what is recorded, and say which half is missing. The inspection, reinspection and walkthrough need both. The contingency's time is optional: without one it runs to the end of the day. The report due and completed dates are days only.
+- **Closing documents.** The last direction to the website's Purchase tools is replaced by two buttons: the documents, and what is ready before closing. A test keeps the wording out of every Ask answer.
+- **After closing (app).** An older saved answer now says that open purchase tasks hold up the move to regular home care, as the server does since 1.703.
+- Not run on a phone, a real database or the AI service.
+
 **Revision 1.705 — A home purchase can be recorded as closed, and the closing-day checklist is filled in inside Ask.**
 - **Fixed: no purchase could be closed.** Recording the close needed the stage `CLOSING_PREP`, and nothing in the product sets it: a purchase starts at `DUE_DILIGENCE` at the latest, and the lifecycle route refuses a stage. The close is now taken from any stage before it (`BUYER_STAGES_BEFORE_CLOSE`), on the website and in Ask, once every recorded prerequisite is met. A paused, cancelled or owned home is refused as before.
 - **Closing-day forms (website's Ask and app).** Three in `BUYER_PLAN_SETUP_COMMAND` (`support/buyerClosingDayForms.ts`), confirmed like every change: `CLOSING_BEFORE` (identification, documents, funds, blockers, questions; a new question; the owner's documents to bring and notes), `CLOSING_AT` (signing, copies, possession; keys, remotes, access codes, mailbox, warranties; signed papers) and `CLOSING_APPOINTMENT` (day, time at the home, method, place), which had no form in Ask. They close once the closing is recorded.
@@ -635,7 +642,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.705
+**Version:** 1.706
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

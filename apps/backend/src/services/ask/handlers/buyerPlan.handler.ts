@@ -11,6 +11,7 @@ import { BuyerPurchaseLenderReadinessService } from '../../buyerPurchaseLenderRe
 import { BuyerTitleEscrowService } from '../../buyerTitleEscrow.service';
 import { BuyerWalkthroughService } from '../../buyerWalkthrough.service';
 import { INSPECTION_HOME_SYSTEMS } from '../support/inspectionFindingDecisionCommand';
+import { receiptFollowUpAction } from '../support/receiptFollowUps';
 import { SETUP_ACTION_IDS, SETUP_MESSAGES } from '../support/buyerPlanSetupCommand';
 import { CD_ACTION_IDS, CD_MESSAGES, type CdKind } from '../support/buyerClosingDisclosureCommand';
 import { CONTRACT_ACTION_IDS, CONTRACT_ENTITY_TYPE, CONTRACT_MESSAGES, type ContractKind } from '../support/buyerContractCommand';
@@ -543,7 +544,9 @@ async function buyerDocumentReadinessResult(userId: string, propertyId: string):
   const empty = overview.evidence.documentCount === 0;
   // Closing-day requirements are user-entered labels, not links to uploaded records.
   // Read without creating a checklist. Keep the free-form labels owner-only.
-  const owner = (await ensurePropertyAccess(userId, propertyId)).role === HouseholdRole.OWNER;
+  const { role } = await ensurePropertyAccess(userId, propertyId);
+  const owner = role === HouseholdRole.OWNER;
+  const canChange = role !== HouseholdRole.VIEWER && overview.journey?.status !== 'PAUSED';
   const checklist = await prisma.buyerClosingDayWorkspace.findUnique({
     where: { propertyId }, select: { requiredDocumentsReady: true, requiredDocuments: owner, updatedAt: true },
   });
@@ -555,7 +558,7 @@ async function buyerDocumentReadinessResult(userId: string, propertyId: string):
   return {
     status: limited ? 'READY_WITH_LIMITATIONS' : 'ANSWERED',
     reasonCode: needingReview > 0 ? 'BUYER_DOCUMENTS_NEED_REVIEW' : undefined,
-    contextVersion: createHash('sha256').update(JSON.stringify([data.contextVersion, owner, checklist])).digest('hex'),
+    contextVersion: createHash('sha256').update(JSON.stringify([data.contextVersion, owner, canChange, checklist])).digest('hex'),
     blocks: [
       {
         type: 'SUMMARY',
@@ -564,12 +567,11 @@ async function buyerDocumentReadinessResult(userId: string, propertyId: string):
         body: [
           `${overview.evidence.documentCount} recorded, ${overview.evidence.verifiedDocumentCount} verified, ${needingReview} awaiting review.`,
           readiness,
-          'Open Purchase tools → Inspection, findings and evidence to review uploaded records.',
           names.length ? 'Check the required items below against your files. Individual uploads are not matched to the checklist.'
             : 'Confirm the required documents with your closing professional. Uploads alone cannot establish what is missing.',
         ].join(' '),
         tone: limited ? 'CAUTION' : 'DEFAULT',
-        actions: [],
+        actions: [receiptFollowUpAction('DOCUMENTS'), ...(canChange ? [closingFormAction('CLOSING_BEFORE')] : [])],
       },
       {
         type: 'EVIDENCE',

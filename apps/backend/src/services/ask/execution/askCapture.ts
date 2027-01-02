@@ -136,7 +136,7 @@ import { refinanceLenderBriefResult, refinanceScenarioCaptureResult } from '../h
 import { REFINANCE_LENDER_BRIEF_CAPTURE_KEY, refinanceLenderBriefAnswerSchema } from '../support/refinanceCommand';
 import { REFINANCE_SCENARIO_CAPTURE_KEY, refinanceScenarioCaptureSchema } from '../support/refinanceScenario';
 import { setupCommandResult } from '../handlers/buyerPlanSetupCommands.handler';
-import { parseSetupAnswer, setupKindFromCaptureKey } from '../support/buyerPlanSetupCommand';
+import { answerProblem, parseSetupAnswer, setupKindFromCaptureKey } from '../support/buyerPlanSetupCommand';
 import { leFormKindFromCaptureKey, parseLeAnswer } from '../support/buyerLoanEstimateCommand';
 import { cdFormKindFromCaptureKey, parseCdAnswer } from '../support/buyerClosingDisclosureCommand';
 import { homeRecordStateResult } from '../handlers/homeRecordStateCommands.handler';
@@ -2200,7 +2200,8 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const bwLaunch = storedParameters.walkthroughLaunch && typeof storedParameters.walkthroughLaunch === 'object' && !Array.isArray(storedParameters.walkthroughLaunch)
       ? storedParameters.walkthroughLaunch as { kind?: unknown; entityId?: unknown; sourceExecutionId?: unknown } : null;
     if (!bwLaunch || bwLaunch.kind !== bwKind) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
-    if (!parseWalkthroughAnswer(bwKind, input.answer).success) throw Object.assign(new Error('Fill in what the form asks for.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    const checkedForm = parseWalkthroughAnswer(bwKind, input.answer);
+    if (!checkedForm.success) throw Object.assign(new Error(answerProblem(checkedForm.error) ?? 'Fill in what the form asks for.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     result = await walkthroughCommandResult(userId, execution.propertyId, {
       kind: bwKind, entityId: typeof bwLaunch.entityId === 'string' ? bwLaunch.entityId : null, sourceExecutionId: typeof bwLaunch.sourceExecutionId === 'string' ? bwLaunch.sourceExecutionId : null,
     }, input.answer as Record<string, unknown>);
@@ -2356,7 +2357,8 @@ async function submitAskCaptureCore(userId: string, executionId: string, input: 
     const setupLaunch = storedParameters.setupLaunch && typeof storedParameters.setupLaunch === 'object' && !Array.isArray(storedParameters.setupLaunch)
       ? storedParameters.setupLaunch as { kind?: unknown; sourceExecutionId?: unknown } : null;
     if (!setupLaunch || setupLaunch.kind !== setupKind) throw Object.assign(new Error('This form is no longer active. Choose the action again.'), { code: 'ASK_CAPTURE_NOT_ACTIVE' });
-    if (!parseSetupAnswer(setupKind, input.answer).success) throw Object.assign(new Error('Fill in what the form asks for.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
+    const checkedForm = parseSetupAnswer(setupKind, input.answer);
+    if (!checkedForm.success) throw Object.assign(new Error(answerProblem(checkedForm.error) ?? 'Fill in what the form asks for.'), { code: 'ASK_CAPTURE_VALIDATION_ERROR' });
     result = await setupCommandResult(userId, execution.propertyId, {
       kind: setupKind, sourceExecutionId: typeof setupLaunch.sourceExecutionId === 'string' ? setupLaunch.sourceExecutionId : null,
     }, input.answer as Record<string, unknown>);

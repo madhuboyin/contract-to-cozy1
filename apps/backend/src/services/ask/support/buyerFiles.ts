@@ -10,6 +10,7 @@ interface BuyerFileKind { description: string; recordType: string; sensitivity: 
 export const BUYER_FILES = {
   CONTRACT: { description: 'Signed purchase contract', recordType: 'CONTRACT', sensitivity: 'LEGAL', upload: 'Add the contract' },
   LOAN_ESTIMATE: { description: 'Loan Estimate', recordType: 'CLOSING_DOCUMENT', sensitivity: 'FINANCIAL', upload: 'Add the Loan Estimate' },
+  CLOSING_DISCLOSURE: { description: 'Closing Disclosure', recordType: 'CLOSING_DOCUMENT', sensitivity: 'FINANCIAL', upload: 'Add the Closing Disclosure' },
   INSURANCE_QUOTE: { description: 'Home insurance quote', recordType: 'INSURANCE_POLICY', sensitivity: 'INSURANCE', upload: 'Add the quote' },
   INSURANCE_PROOF: { description: 'Proof of home insurance', recordType: 'INSURANCE_POLICY', sensitivity: 'INSURANCE', upload: 'Add the proof' },
   TITLE_REPORT: { description: 'Title commitment or preliminary title report', recordType: 'CLOSING_DOCUMENT', sensitivity: 'LEGAL', upload: 'Add the title report' },

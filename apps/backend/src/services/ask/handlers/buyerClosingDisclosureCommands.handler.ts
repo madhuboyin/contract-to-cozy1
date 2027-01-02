@@ -11,6 +11,7 @@ import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type C
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerClosingDisclosureService } from '../../buyerClosingDisclosure.service';
 import {
   CD_CAPTURE_KEYS, CD_FIELD_KEYS, CD_FIELD_LABELS, CD_FIELD_VALUES, CD_MESSAGES, FUNDS_METHOD_LABELS, VERIFICATION_CHANNEL_LABELS, WIRE_SAFETY_TEXT,
@@ -31,7 +32,7 @@ const isoNoon = (day: string) => new Date(`${day}T12:00:00.000Z`).toISOString();
 interface Revision {
   id: string; status: string; revisionNumber: number; updatedAt: string; issuedDate: string | null; loanAmountCents: number | null; noteRateBps: number | null;
   aprBps: number | null; estimatedTotalMonthlyPaymentCents: number | null; loanCostsCents: number | null; lenderCreditsCents: number | null;
-  prepaidAndEscrowCents: number | null; sellerCreditsCents: number | null; cashToCloseCents: number | null; cashToCloseDirection: string | null; changeExplanation: string | null;
+  prepaidAndEscrowCents: number | null; sellerCreditsCents: number | null; cashToCloseCents: number | null; cashToCloseDirection: string | null; changeExplanation: string | null; sourceDocumentId?: string | null;
 }
 interface Workspace {
   id: string; updatedAt: string; fundsMethod: string; fundsExpectedAt: string | null; fundsReady: boolean; instructionsVerified: boolean;
@@ -56,7 +57,7 @@ const valueText = (key: string, revision: Revision) => {
   return dollars(Number(raw));
 };
 
-function formCapture(kind: CdFormKind, contextVersion: string, draft: Revision | null, entered?: Record<string, unknown>): AskCaptureRequest {
+function formCapture(kind: CdFormKind, contextVersion: string, draft: Revision | null, files: BuyerFileOptions, entered?: Record<string, unknown>): AskCaptureRequest {
   const day = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } });
   const money = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 1_000_000_000 } });
   const percent = (key: string, label: string) => ({ key, label, required: false, inputSchema: { type: 'NUMBER' as const, min: 0, max: 50 } });
@@ -67,6 +68,7 @@ function formCapture(kind: CdFormKind, contextVersion: string, draft: Revision |
       { id: 'loan', title: 'The loan', description: 'Issued date, amount and rate.', fieldKeys: ['issuedDate', 'loanAmount', 'noteRate', 'apr'] },
       { id: 'costs', title: 'Monthly payment and costs', fieldKeys: ['monthlyPayment', 'loanCosts', 'lenderCredits', 'prepaidAndEscrow'] },
       { id: 'close', title: 'Cash to close', fieldKeys: ['sellerCredits', 'cashToClose', 'cashToCloseDirection', 'changeExplanation'] },
+      { id: 'document', title: 'The document', description: 'Keep the Closing Disclosure with these figures. Nothing is read from it.', fieldKeys: ['file'] },
     ],
     CONFIRM: undefined,
     FUNDS_UPDATE: [
@@ -82,6 +84,7 @@ function formCapture(kind: CdFormKind, contextVersion: string, draft: Revision |
       money('prepaidAndEscrow', 'Prepaids and escrow ($)'), money('sellerCredits', 'Seller credits ($)'), money('cashToClose', 'Cash to close ($)'),
       { key: 'cashToCloseDirection', label: 'Cash to close is', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Paid by me', value: 'FROM_BORROWER' }, { label: 'Paid to me', value: 'TO_BORROWER' }] } },
       { key: 'changeExplanation', label: 'What changed since the last version', required: false, inputSchema: { type: 'LONG_TEXT' as const, maxLength: 4000 } },
+      buyerFileField('CLOSING_DISCLOSURE', 'The Closing Disclosure itself', files, Boolean(draft?.sourceDocumentId)),
     ] },
     CONFIRM: { title: 'Which figures did you check against your Closing Disclosure?', question: 'Check each figure against the document. Every figure is required before this can be confirmed.', seed: { fields: [] }, fields: [
       { key: 'fields', label: 'Figures you checked', required: true, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: CD_FIELD_KEYS.length,
@@ -120,6 +123,7 @@ function editPatch(d: Record<string, unknown>) {
     ...(d.cashToClose !== undefined ? { cashToCloseCents: toCents(d.cashToClose) } : {}),
     ...(d.cashToCloseDirection ? { cashToCloseDirection: d.cashToCloseDirection } : {}),
     ...(d.changeExplanation ? { changeExplanation: String(d.changeExplanation) } : {}),
+    ...(d.file ? { sourceDocumentId: String(d.file) } : {}),
   };
 }
 const FIELD_FOR_PATCH: Array<[string, string, (v: number) => string]> = [
@@ -192,6 +196,7 @@ export async function cdCommandResult(
     return unavailable('BUYER_CD_NO_DRAFT', 'There is no draft to change', 'Start a revision first. Nothing has changed.');
   }
   const formKind = kind as CdFormKind;
+  const files = formKind === 'DRAFT_EDIT' ? await buyerFileOptions(propertyId) : [];
   if (kind === 'CONFIRM') {
     const missing = CD_FIELD_KEYS.filter((key) => !hasValue((draft as unknown as Record<string, unknown>)[CD_FIELD_VALUES[key]]));
     if (missing.length) return unavailable('BUYER_CD_INCOMPLETE', 'The draft is not complete', `Fill in: ${missing.map((key) => CD_FIELD_LABELS[key]).join(', ')}. Nothing has changed.`);
@@ -205,7 +210,7 @@ export async function cdCommandResult(
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_CD_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { cdLaunch: { kind, sourceExecutionId: launch.sourceExecutionId } },
       blocks: [{ type: 'SUMMARY', id: 'buyer-cd-input', title: draft ? `Closing Disclosure revision ${draft.revisionNumber} (draft)` : 'Closing funds readiness', body, tone: kind === 'FUNDS_UPDATE' ? 'CAUTION' : 'DEFAULT', actions: [] }],
-      captureRequests: [formCapture(formKind, contextVersion, draft)], suggestions: [],
+      captureRequests: [formCapture(formKind, contextVersion, draft, files)], suggestions: [],
     };
   }
   const parsed = parseCdAnswer(formKind, supplied);
@@ -225,6 +230,7 @@ export async function cdCommandResult(
       ...FIELD_FOR_PATCH.filter(([key]) => d[key] !== undefined).map(([key, field, show]) => ({ label: CD_FIELD_LABELS[field], value: `${valueText(field, rev)} → ${show(Number(d[key]))}` })),
       ...(d.cashToCloseDirection ? [{ label: 'Cash to close is', value: d.cashToCloseDirection === 'FROM_BORROWER' ? 'Paid by you' : 'Paid to you' }] : []),
       ...(d.changeExplanation ? [{ label: 'What changed', value: 'Updated' }] : []),
+      ...(d.file ? [{ label: 'Document', value: String(await buyerFileTitle(propertyId, d.file)) }] : []),
     ];
     spec = confirmation(id, 'Save these figures to the draft?', 'This changes the draft only. It is not your current Closing Disclosure until you confirm each figure against the document.', 'Save to the draft', fields);
   } else if (formKind === 'CONFIRM') {
@@ -262,7 +268,7 @@ export async function cdCommandResult(
     status: 'NEEDS_CONFIRMATION', reasonCode: `BUYER_CD_${kind}_CONFIRMATION_REQUIRED`, contextVersion,
     parameters: { cdCommand: { kind }, cdForm: supplied, cdContextVersion: contextVersion, ...base },
     blocks: [{ type: 'SUMMARY', id: 'buyer-cd-review', title: spec.title, body: 'Nothing is saved until you confirm.', tone: kind === 'DRAFT_EDIT' ? 'DEFAULT' : 'CAUTION', actions: [] }, wireBoundary],
-    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, draft, supplied)], suggestions: [],
+    confirmation: spec, captureRequests: [formCapture(formKind, contextVersion, draft, files, supplied)], suggestions: [],
   };
 }
 

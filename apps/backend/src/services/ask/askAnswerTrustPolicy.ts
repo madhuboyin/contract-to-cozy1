@@ -267,6 +267,8 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   BUYER_INSPECTION_REVIEW: new Set(['buyer-setup-inspection']),
   BUYER_DISCLOSURE_FUNDS_READINESS: new Set(['buyer-cd-draft-start', 'buyer-cd-draft-edit', 'buyer-cd-confirm', 'buyer-cd-funds-update']),
   BUYER_CONTRACT_TIMELINE: new Set(['buyer-contract-draft-start', 'buyer-contract-draft-edit', 'buyer-contract-contingency-update', 'buyer-contract-contingency-add', 'buyer-contract-confirm']),
+  // What is ready for closing is recorded from the document answer too (FRD 1.706).
+  BUYER_DOCUMENT_READINESS: new Set(['buyer-setup-closing-before']),
   // Recording the professional close, on the closing-day readiness answer (FRD v1.461).
   BUYER_CLOSING_DAY_READINESS: new Set(['buyer-closing-day-professional-close', 'buyer-setup-signed-papers', 'buyer-setup-closing-before', 'buyer-setup-closing-at', 'buyer-setup-closing-appointment', 'buyer-setup-title-contact']),
   BUYER_FINANCING_READINESS: new Set(['closing-lender-condition-add', 'closing-lender-condition-update', 'closing-lender-appraisal', 'closing-lender-underwriting']),

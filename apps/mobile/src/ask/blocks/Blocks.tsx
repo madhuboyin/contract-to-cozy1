@@ -487,7 +487,7 @@ function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, chi
   );
 }
 
-const brandCopy = (text: string) => text.replace(/ ?Review handoff in Purchase tools\./, ' Anything left moves to your home tasks after day 90.').replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
+const brandCopy = (text: string) => text.replace(/ ?Review handoff in Purchase tools\./, ' Purchase tasks still open hold up the move to your regular home care. Finish each one or mark it not needed.').replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
 
 /** About two lines of a row, at the usual text size. */
 const CUT = 70;

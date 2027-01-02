@@ -5,6 +5,7 @@
 // readiness needs a draft first. Ask never tells anyone to close and never asks the buyer to trust emailed wire instructions, and it never stores or
 // accepts account, routing or wire credentials.
 import { z } from 'zod';
+import { buyerFile } from './buyerFiles';
 
 export const CD_MESSAGES = {
   DRAFT_START: 'Start a revision of my Closing Disclosure.',
@@ -62,7 +63,7 @@ export const CD_SCHEMAS = {
   DRAFT_EDIT: z.object({
     issuedDate: date, loanAmount: positiveMoney, noteRate: percent, apr: percent, monthlyPayment: money, loanCosts: money, lenderCredits: money,
     prepaidAndEscrow: money, sellerCredits: money, cashToClose: money, cashToCloseDirection: z.preprocess(blank, z.enum(['FROM_BORROWER', 'TO_BORROWER']).optional()),
-    changeExplanation: text(4000),
+    changeExplanation: text(4000), file: buyerFile,
   }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' }),
   CONFIRM: z.object({ fields: z.array(z.string()).max(CD_FIELD_KEYS.length) }).strict()
     .refine((v) => v.fields.every((f) => f in CD_FIELD_VALUES), { message: 'Unknown field.' })

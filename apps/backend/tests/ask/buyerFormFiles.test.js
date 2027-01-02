@@ -16,6 +16,8 @@ const { BuyerPurchaseLoanEstimateService } = require('../../src/services/buyerPu
 const { BuyerInsuranceService } = require('../../src/services/buyerInsurance.service.ts');
 const { BuyerWalkthroughService } = require('../../src/services/buyerWalkthrough.service.ts');
 const { BuyerTitleEscrowService } = require('../../src/services/buyerTitleEscrow.service.ts');
+const { BuyerClosingDisclosureService } = require('../../src/services/buyerClosingDisclosure.service.ts');
+const { cdCommandResult } = require('../../src/services/ask/handlers/buyerClosingDisclosureCommands.handler.ts');
 const { BuyerClosingDayService } = require('../../src/services/buyerClosingDay.service.ts');
 const { contractCommandResult } = require('../../src/services/ask/handlers/buyerContractCommands.handler.ts');
 const { leCommandResult } = require('../../src/services/ask/handlers/buyerLoanEstimateCommands.handler.ts');
@@ -42,6 +44,8 @@ test.before(() => {
   BuyerInsuranceService.get = async () => ({ workspace: { updatedAt: 'x', selectedQuoteId: 'q1', boundPolicyId: null, lenderProofStatus: 'PENDING', closingProofStatus: 'PENDING', requirements: [], quotes: [{ id: 'q1', carrierName: 'Acme', status: 'SELECTED', annualPremiumCents: 100, validUntil: null, updatedAt: 'x' }] } });
   for (const name of ['createQuote', 'update', 'bind']) BuyerInsuranceService[name] = log(name);
   BuyerWalkthroughService.get = async () => ({ workspace: { completedAt: null, updatedAt: 'x', observations: [{ id: 'o1', area: 'Hall', category: 'OTHER', status: 'ISSUE', notes: null, evidenceDocumentId: OTHER, updatedAt: 'x' }], issues: [{ id: 'i1', title: 'Crack', category: 'OTHER', status: 'OPEN', blocking: false, sourceObservationId: 'o9', routedToRole: null, updatedAt: 'x' }] } });
+  BuyerClosingDisclosureService.get = async () => ({ selectedLoanEstimate: {}, workspace: { id: 'w', updatedAt: 'x', questions: [], revisions: [{ id: 'cd1', status: 'DRAFT', revisionNumber: 1, updatedAt: 'x', sourceDocumentId: OTHER }] } });
+  BuyerClosingDisclosureService.updateDraft = log('disclosure');
   for (const name of ['createObservation', 'createIssue']) BuyerWalkthroughService[name] = log(name);
   for (const name of ['updateObservation', 'updateIssue']) BuyerWalkthroughService[name] = log(name);
   BuyerTitleEscrowService.get = async () => ({ contact: null, workspace: { titleCommitmentDocumentId: OTHER }, documents: [{ id: OTHER, name: 'old title.pdf' }] });
@@ -56,6 +60,7 @@ const launch = (kind, entityId = null) => ({ kind, entityId, sourceExecutionId: 
 const cases = [
   ['the signed contract', 'BUYER_CONTRACT_COMMAND', contractCommandResult, launch('DRAFT_EDIT'), { file: [FILE] }, [['contract', 'd1', { sourceDocumentId: FILE }]], /already attached/],
   ['a Loan Estimate', 'BUYER_LOAN_ESTIMATE_COMMAND', leCommandResult, launch('OFFER_ADD'), { lenderName: 'Bank', file: [FILE] }, [['offer', { lenderName: 'Bank', sourceType: 'MANUAL', sourceDocumentId: FILE }]], /Optional/],
+  ['the Closing Disclosure', 'BUYER_CLOSING_DISCLOSURE_COMMAND', cdCommandResult, launch('DRAFT_EDIT'), { loanAmount: 300000, file: [FILE] }, [['disclosure', 'cd1', { loanAmountCents: 30000000, sourceDocumentId: FILE }]], /already attached/],
   ['an insurance quote', 'BUYER_INSURANCE_COMMAND', insuranceCommandResult, launch('QUOTE_ADD'), { carrierName: 'Acme', file: [FILE] }, [['createQuote', { carrierName: 'Acme', sourceDocumentId: FILE }]], /Optional/],
   ['proof of insurance', 'BUYER_INSURANCE_COMMAND', insuranceCommandResult, launch('PROOF'), { file: [FILE] }, [['update', { binderDocumentId: FILE }]], /Optional/],
   ['the binder with a binding', 'BUYER_INSURANCE_COMMAND', insuranceCommandResult, launch('BIND'), { policyNumber: 'P1', effectiveDate: '2027-01-01', expiresDate: '2028-01-01', file: [FILE] },

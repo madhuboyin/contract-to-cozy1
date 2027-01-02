@@ -5,6 +5,7 @@
 // does not tell anyone to close, delay or withhold funds: that stays with the buyer's professionals, and the answers say so.
 import { z } from 'zod';
 import { buyerFile } from './buyerFiles';
+import { optionalHomeDay, optionalHomeTime } from './homeMoment';
 
 export const WALKTHROUGH_ENTITY_TYPES = { OBSERVATION: 'BUYER_WALKTHROUGH_OBSERVATION', ISSUE: 'BUYER_WALKTHROUGH_ISSUE' } as const;
 export const WALKTHROUGH_MESSAGES = {
@@ -43,14 +44,14 @@ export const OBSERVATION_STATUS_LABELS: Record<string, string> = { NOT_REVIEWED:
 export const ISSUE_STATUS_LABELS: Record<string, string> = { OPEN: 'Open', ROUTED_TO_PROFESSIONAL: 'With a professional', RESOLVED: 'Resolved', ACCEPTED_AS_IS: 'Accepted as is' };
 export const ROUTED_ROLES = [['BUYER_AGENT', 'My agent'], ['ATTORNEY', 'My attorney'], ['TITLE_ESCROW', 'Title or escrow'], ['OTHER', 'Someone else']] as const;
 
-const exactDate = z.string().datetime({ offset: true });
 const blank = (v: unknown) => (v === '' || v === undefined || v === null ? undefined : v);
 const yesNo = z.enum(['YES', 'NO']);
 const notes = z.preprocess(blank, z.string().trim().max(2000).optional());
 export const WALKTHROUGH_SCHEMAS = {
   WORKSPACE: z.object({
-    scheduledDate: z.preprocess(blank, exactDate.optional()), accessConfirmed: z.preprocess(blank, yesNo.optional()), utilitiesConfirmed: z.preprocess(blank, yesNo.optional()),
-  }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' }),
+    scheduledDate: optionalHomeDay, scheduledTime: optionalHomeTime, accessConfirmed: z.preprocess(blank, yesNo.optional()), utilitiesConfirmed: z.preprocess(blank, yesNo.optional()),
+  }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Fill in at least one thing.' })
+    .refine((v) => !v.scheduledDate === !v.scheduledTime, { message: 'Give both the day and the time of the walkthrough.' }),
   OBSERVATION_ADD: z.object({
     area: z.string().trim().min(1).max(160), category: z.enum(OBSERVATION_CATEGORIES.map((c) => c[0]) as [string, ...string[]]),
     status: z.enum(['NOT_REVIEWED', 'ACCEPTABLE', 'ISSUE', 'NOT_APPLICABLE']), notes, file: buyerFile,

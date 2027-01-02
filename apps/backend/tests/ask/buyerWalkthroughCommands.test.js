@@ -107,7 +107,7 @@ test('review shows before and after and writes nothing; an issue is only offered
     const add = await run('ISSUE_ADD', 'o1', { category: 'NEW_DAMAGE', title: 'Leak under sink', blocking: 'YES' });
     assert.equal(add.status, 'NEEDS_CONFIRMATION');
     assert.deepEqual(add.confirmation.fields[2], { label: 'Holds up closing', value: 'Yes' });
-    const plan = await run('WORKSPACE', null, { scheduledDate: '2026-11-20T16:45:00.000Z', accessConfirmed: 'YES' });
+    const plan = await run('WORKSPACE', null, { scheduledDate: '2026-11-20', scheduledTime: '16:45', accessConfirmed: 'YES' });
     assert.equal(plan.confirmation.fields.length, 2);
     assert.equal((await run('OBSERVATION_REVIEW', 'nope', { status: 'ISSUE' })).reasonCode, 'BUYER_WALKTHROUGH_OBSERVATION_NOT_FOUND');
     assert.equal(w.calls.length, 0);
@@ -129,7 +129,7 @@ test('confirming calls the service methods the routes call, with the issue tied 
     await confirmCapabilityInvoke(OP, ctx(p('ISSUE_UPDATE', 'i1', { status: 'ROUTED_TO_PROFESSIONAL', routedToRole: 'ATTORNEY' })));
     assert.deepEqual(w.calls[2].slice(0, 4), ['updateIssue', 'u1', 'prop-1', 'i1']);
     assert.equal(w.calls[2][4].routedToRole, 'ATTORNEY');
-    await confirmCapabilityInvoke(OP, ctx(p('WORKSPACE', null, { scheduledDate: '2026-11-20T16:45:00.000Z', utilitiesConfirmed: 'NO' })));
+    await confirmCapabilityInvoke(OP, ctx(p('WORKSPACE', null, { scheduledDate: '2026-11-20', scheduledTime: '16:45', utilitiesConfirmed: 'NO' })));
     assert.equal(w.calls[3][3].utilitiesConfirmed, false);
     assert.equal(w.calls[3][3].scheduledAt, '2026-11-20T16:45:00.000Z');
     await assert.rejects(() => confirmCapabilityInvoke(OP, ctx(p('OBSERVATION_REVIEW', 'o1', { status: 'ACCEPTABLE' }, 'old'))), (e) => e.code === 'ASK_CONTEXT_VERSION_CONFLICT');

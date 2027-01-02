@@ -10,16 +10,16 @@ import { registerCapabilityHandler } from '../capabilityHandlerRegistry';
 import { registerConfirmCapabilityHandler, type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../confirmCapabilityHandlerRegistry';
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
+import { humanDate } from '../askFormatting';
 import { BuyerAcquisitionService } from '../../buyerAcquisition.service';
 import { BuyerPurchaseLoanEstimateService } from '../../buyerPurchaseLoanEstimate.service';
 import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerClosingDayService } from '../../buyerClosingDay.service';
 import { BuyerTitleEscrowService } from '../../buyerTitleEscrow.service';
-import { radarZonedWallClockToUtc } from './homeEventRadar.handler';
-import { getAskPropertyTimezone } from '../askExecutionContext';
+import { dayField, homeMoment, momentSeed, movedTo, timeField } from '../support/homeMoment';
 import { APPOINTMENT_FORMATS, CLOSING_CHECKS, CLOSING_ITEMS, CLOSING_ITEM_LABELS, closingChange, isClosingCheckKind, type ClosingChecklist, type ClosingCheckKind } from '../support/buyerClosingDayForms';
 import {
-  CONTACT_ROLE_LABELS, PATH_LABELS, SETUP_CAPTURE_KEYS, SETUP_MESSAGES, SPECIALIST_SCOPE_VALUES, parseSetupAnswer, scopeLabel, setupKindFromMessage, type SetupKind,
+  CONTACT_ROLE_LABELS, PATH_LABELS, SETUP_CAPTURE_KEYS, SETUP_MESSAGES, SPECIALIST_SCOPE_VALUES, answerProblem, parseSetupAnswer, scopeLabel, setupKindFromMessage, type SetupKind,
 } from '../support/buyerPlanSetupCommand';
 
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -38,6 +38,8 @@ const back = (kind: SetupKind) => ({ id: 'buyer-setup-back', interactionType: 'S
 const unavailable = (kind: SetupKind, reasonCode: string, title: string, body: string): AskOperationResult => ({
   status: 'NOT_APPLICABLE', reasonCode, blocks: [{ type: 'SUMMARY', id: 'buyer-setup-unavailable', title, body, tone: 'DEFAULT', actions: [back(kind)] }], suggestions: [],
 });
+/** A date kept without a time is shown without one. */
+const dateText = (value: string | null | undefined) => (value ? humanDate(new Date(value)) ?? value : 'Not set');
 const dayText = (value: string | null | undefined) => value ? buyerAppointmentText(value) : 'Not set';
 
 interface InspectionPlan {
@@ -96,15 +98,8 @@ async function load(kind: SetupKind, userId: string, propertyId: string): Promis
 }
 const version = (s: Snapshot) => sha(`buyer-setup:${JSON.stringify(s)}`);
 
-/** A moment as the day and time at the home, the way the form asks for it. */
-function atHome(value: string | null) {
-  if (!value) return {};
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: getAskPropertyTimezone(), hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(value));
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
-  return { day: { precision: 'EXACT_DATE', value: `${part('year')}-${part('month')}-${part('day')}` }, time: `${part('hour')}:${part('minute')}` };
-}
 function appointmentPatch(snap: Extract<Snapshot, { kind: 'CLOSING_APPOINTMENT' }>, d: Record<string, unknown>) {
-  const at = radarZonedWallClockToUtc(String(d.day), String(d.time), getAskPropertyTimezone()).toISOString();
+  const at = homeMoment(String(d.day), String(d.time));
   return {
     ...(snap.at && Date.parse(snap.at) === Date.parse(at) ? {} : { closingAppointmentAt: at }),
     ...(d.format === snap.format ? {} : { closingAppointmentFormat: String(d.format) }),
@@ -113,20 +108,25 @@ function appointmentPatch(snap: Extract<Snapshot, { kind: 'CLOSING_APPOINTMENT' 
 }
 
 function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOptions, entered?: Record<string, unknown>): AskCaptureRequest {
-  const day = (key: string, label: string) => ({ key, label: label + ' (local date and time)', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 35 } });
   const textField = (key: string, label: string, required: boolean, long = false, maxLength = 200) => ({ key, label, required, inputSchema: { type: long ? 'LONG_TEXT' as const : 'SHORT_TEXT' as const, maxLength } });
   const spec = snap.kind === 'PATH_SET' ? {
     title: 'How are you paying for this purchase?', question: 'Choose one. You can change it later.', seed: snap.purchasePath === 'CASH' || snap.purchasePath === 'FINANCED' ? { purchasePath: snap.purchasePath } : {},
     fields: [{ key: 'purchasePath', label: 'Payment path', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(PATH_LABELS).map(([value, label]) => ({ label, value })) } }],
   } : snap.kind === 'INSPECTION_PLAN' ? {
-    title: 'Update your inspection plan', question: 'What changed? Leave the rest blank. Enter times in your device time zone. Review the property time before saving.', seed: { specialistScopes: snap.plan?.specialistScopes ?? [] },
+    title: 'Update your inspection plan', question: 'Change what is different. Blank ones stay as they are.',
+    seed: {
+      ...momentSeed(snap.plan?.scheduledAt, 'scheduledDate', 'scheduledTime'), ...momentSeed(snap.plan?.appointmentCompletedAt, 'appointmentCompletedDate'), ...momentSeed(snap.plan?.reportDueAt, 'reportDueDate'),
+      ...momentSeed(snap.plan?.contingencyDueAt, 'contingencyDueDate', 'contingencyDueTime'), ...momentSeed(snap.plan?.reinspectionScheduledAt, 'reinspectionScheduledDate', 'reinspectionScheduledTime'),
+      ...momentSeed(snap.plan?.reinspectionCompletedAt, 'reinspectionCompletedDate'), specialistScopes: snap.plan?.specialistScopes ?? [],
+    },
     fields: [
-      day('scheduledDate', 'Inspection date'), day('appointmentCompletedDate', 'Inspection completed on'), day('reportDueDate', 'Report due'), day('contingencyDueDate', 'Inspection contingency ends'),
+      dayField('scheduledDate', 'Inspection day'), timeField('scheduledTime', 'Inspection time'), dayField('appointmentCompletedDate', 'Inspection completed on'), dayField('reportDueDate', 'Report due'),
+      dayField('contingencyDueDate', 'Inspection contingency ends'), { ...timeField('contingencyDueTime', 'Time it ends'), helpText: 'Optional. Without one, it runs to the end of the day.' },
       textField('accessNotes', 'Access notes', false, true, 4000), textField('scopeNotes', 'Scope notes', false, true, 4000),
       { key: 'specialistScopes', label: 'Specialist inspections to ask about', required: false, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 20, options: SPECIALIST_SCOPE_VALUES.map((value) => ({ label: scopeLabel(value), value })) } },
       textField('newQuestion', 'Add a question for the inspector', false, false, 500),
       { key: 'reinspectionRequired', label: 'A reinspection is needed', required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: [{ label: 'Yes', value: 'YES' }, { label: 'No', value: 'NO' }] } },
-      day('reinspectionScheduledDate', 'Reinspection date'), day('reinspectionCompletedDate', 'Reinspection completed on'),
+      dayField('reinspectionScheduledDate', 'Reinspection day'), timeField('reinspectionScheduledTime', 'Reinspection time'), dayField('reinspectionCompletedDate', 'Reinspection completed on'),
     ],
   } : snap.kind === 'TITLE_FILES' ? {
     title: 'Attach your title records', question: 'Add the ones you have. Blank ones stay as they are.', seed: {},
@@ -154,11 +154,10 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
       buyerFileField('SIGNED_PAPERS', 'Signed closing papers', files, snap.signed?.name),
     ],
   } : snap.kind === 'CLOSING_APPOINTMENT' ? {
-    title: 'Your closing appointment', question: 'When and how do you close? Use the time where the home is.',
-    seed: { ...atHome(snap.at), ...(snap.format && snap.format in APPOINTMENT_FORMATS ? { format: snap.format } : {}), location: snap.location ?? '' },
+    title: 'Your closing appointment', question: 'When and how do you close?',
+    seed: { ...momentSeed(snap.at, 'day', 'time'), ...(snap.format && snap.format in APPOINTMENT_FORMATS ? { format: snap.format } : {}), location: snap.location ?? '' },
     fields: [
-      { key: 'day', label: 'Day', required: true, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
-      { key: 'time', label: 'Time', required: true, inputSchema: { type: 'TIME' as const } },
+      dayField('day', 'Day', true), timeField('time', 'Time', true),
       { key: 'format', label: 'How', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(APPOINTMENT_FORMATS).map(([value, label]) => ({ label, value })) } },
       textField('location', 'Where', false, false, 500),
     ],
@@ -174,36 +173,38 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
     requirementId: `buyer-setup-${snap.kind.toLowerCase().replace(/_/g, '-')}-inputs`, captureKey: SETUP_CAPTURE_KEYS[snap.kind], classification: 'WORKFLOW_INPUT', state: 'UNKNOWN',
     title: spec.title, question: spec.question, helpText: 'ContractToCozy does not contact anyone or accept bank details. Nothing is saved until you confirm.',
     inputSchema: { type: 'GROUP', fields: spec.fields, ...(snap.kind === 'INSPECTION_PLAN' ? { groups: [
-      { id: 'dates', title: 'Dates', fieldKeys: ['scheduledDate', 'appointmentCompletedDate', 'reportDueDate', 'contingencyDueDate'] },
+      { id: 'dates', title: 'Dates', fieldKeys: ['scheduledDate', 'scheduledTime', 'appointmentCompletedDate', 'reportDueDate', 'contingencyDueDate', 'contingencyDueTime'] },
       { id: 'scope', title: 'Scope and questions', fieldKeys: ['accessNotes', 'scopeNotes', 'specialistScopes', 'newQuestion'] },
-      { id: 'reinspection', title: 'Reinspection', fieldKeys: ['reinspectionRequired', 'reinspectionScheduledDate', 'reinspectionCompletedDate'] },
+      { id: 'reinspection', title: 'Reinspection', fieldKeys: ['reinspectionRequired', 'reinspectionScheduledDate', 'reinspectionScheduledTime', 'reinspectionCompletedDate'] },
     ] } : {}) } as unknown as AskCaptureRequest['inputSchema'], currentAnswer: entered ?? spec.seed, allowNotSure: false, sensitivity: 'STANDARD',
     destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: contextVersion,
-    // A checklist is read as a whole, not one question at a time.
-    ...(snap.kind === 'CLOSING_BEFORE' || snap.kind === 'CLOSING_AT' || snap.kind === 'CLOSING_APPOINTMENT' ? { presentation: 'FORM' as const } : {}),
+    // A checklist is read as a whole, and a day goes with its time, so these aren't asked one question at a time.
+    ...(snap.kind === 'INSPECTION_PLAN' || snap.kind === 'CLOSING_BEFORE' || snap.kind === 'CLOSING_AT' || snap.kind === 'CLOSING_APPOINTMENT' ? { presentation: 'FORM' as const } : {}),
   };
 }
 
 /** The inspection-plan fields a form answer changes, skipping anything equal to what is recorded. */
 function inspectionPatch(plan: InspectionPlan | null, d: Record<string, unknown>) {
-  const sameInstant = (recorded: string | null | undefined, day: unknown) => Boolean(recorded && day && Date.parse(recorded) === Date.parse(String(day)));
+  const moments = {
+    scheduledAt: movedTo(plan?.scheduledAt, d.scheduledDate, d.scheduledTime, 'APPOINTMENT'),
+    appointmentCompletedAt: movedTo(plan?.appointmentCompletedAt, d.appointmentCompletedDate, null, 'DONE'),
+    reportDueAt: movedTo(plan?.reportDueAt, d.reportDueDate, null, 'EXPECTED'),
+    contingencyDueAt: movedTo(plan?.contingencyDueAt, d.contingencyDueDate, d.contingencyDueTime, 'DEADLINE'),
+    reinspectionScheduledAt: movedTo(plan?.reinspectionScheduledAt, d.reinspectionScheduledDate, d.reinspectionScheduledTime, 'APPOINTMENT'),
+    reinspectionCompletedAt: movedTo(plan?.reinspectionCompletedAt, d.reinspectionCompletedDate, null, 'DONE'),
+  };
   const scopes = d.specialistScopes as string[] | undefined;
   const current = plan?.specialistScopes ?? [];
   const scopesChanged = scopes !== undefined && (scopes.length !== current.length || scopes.some((s) => !current.includes(s)));
   const questions = d.newQuestion ? [...(plan?.propertyQuestions ?? []), String(d.newQuestion)] : null;
   return {
     patch: {
-      ...(d.scheduledDate && !sameInstant(plan?.scheduledAt, d.scheduledDate) ? { scheduledAt: new Date(String(d.scheduledDate)).toISOString() } : {}),
-      ...(d.appointmentCompletedDate && !sameInstant(plan?.appointmentCompletedAt, d.appointmentCompletedDate) ? { appointmentCompletedAt: new Date(String(d.appointmentCompletedDate)).toISOString() } : {}),
-      ...(d.reportDueDate && !sameInstant(plan?.reportDueAt, d.reportDueDate) ? { reportDueAt: new Date(String(d.reportDueDate)).toISOString() } : {}),
-      ...(d.contingencyDueDate && !sameInstant(plan?.contingencyDueAt, d.contingencyDueDate) ? { contingencyDueAt: new Date(String(d.contingencyDueDate)).toISOString() } : {}),
+      ...Object.fromEntries(Object.entries(moments).filter(([, at]) => at)),
       ...(d.accessNotes && d.accessNotes !== plan?.accessNotes ? { accessNotes: String(d.accessNotes) } : {}),
       ...(d.scopeNotes && d.scopeNotes !== plan?.scopeNotes ? { scopeNotes: String(d.scopeNotes) } : {}),
       ...(scopesChanged ? { specialistScopes: scopes } : {}),
       ...(questions && questions.length <= 50 ? { propertyQuestions: questions } : {}),
       ...(d.reinspectionRequired !== undefined && (d.reinspectionRequired === 'YES') !== Boolean(plan?.reinspectionRequired) ? { reinspectionRequired: d.reinspectionRequired === 'YES' } : {}),
-      ...(d.reinspectionScheduledDate && !sameInstant(plan?.reinspectionScheduledAt, d.reinspectionScheduledDate) ? { reinspectionScheduledAt: new Date(String(d.reinspectionScheduledDate)).toISOString() } : {}),
-      ...(d.reinspectionCompletedDate && !sameInstant(plan?.reinspectionCompletedAt, d.reinspectionCompletedDate) ? { reinspectionCompletedAt: new Date(String(d.reinspectionCompletedDate)).toISOString() } : {}),
     } as Record<string, unknown>,
     tooManyQuestions: Boolean(questions && questions.length > 50),
   };
@@ -234,7 +235,7 @@ export async function setupCommandResult(
   const parsed = parseSetupAnswer(kind, supplied);
   if (!parsed.success) {
     return unavailable(kind, 'BUYER_SETUP_INPUT_INVALID', 'Check the details',
-      /account or routing/.test(parsed.error.issues[0]?.message ?? '') ? 'Do not enter account or routing numbers. Nothing has changed.' : 'Fill in what the form asks for. Nothing has changed.');
+      `${answerProblem(parsed.error) ?? 'Fill in what the form asks for.'} Nothing has changed.`);
   }
   const d = parsed.data as Record<string, unknown>;
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
@@ -257,8 +258,8 @@ export async function setupCommandResult(
     confirmLabel = 'Save the plan';
     fields = [
       ...(patch.scheduledAt ? [{ label: 'Inspection date', value: `${dayText(p?.scheduledAt)} → ${dayText(String(patch.scheduledAt))}` }] : []),
-      ...(patch.appointmentCompletedAt ? [{ label: 'Inspection completed on', value: `${dayText(p?.appointmentCompletedAt)} → ${dayText(String(patch.appointmentCompletedAt))}` }] : []),
-      ...(patch.reportDueAt ? [{ label: 'Report due', value: `${dayText(p?.reportDueAt)} → ${dayText(String(patch.reportDueAt))}` }] : []),
+      ...(patch.appointmentCompletedAt ? [{ label: 'Inspection completed on', value: `${dateText(p?.appointmentCompletedAt)} → ${dateText(String(patch.appointmentCompletedAt))}` }] : []),
+      ...(patch.reportDueAt ? [{ label: 'Report due', value: `${dateText(p?.reportDueAt)} → ${dateText(String(patch.reportDueAt))}` }] : []),
       ...(patch.contingencyDueAt ? [{ label: 'Inspection contingency ends', value: `${dayText(p?.contingencyDueAt)} → ${dayText(String(patch.contingencyDueAt))}` }] : []),
       ...(patch.accessNotes ? [{ label: 'Access notes', value: 'Updated' }] : []),
       ...(patch.scopeNotes ? [{ label: 'Scope notes', value: 'Updated' }] : []),
@@ -266,7 +267,7 @@ export async function setupCommandResult(
       ...(patch.propertyQuestions ? [{ label: 'New question', value: String(d.newQuestion) }] : []),
       ...(patch.reinspectionRequired !== undefined ? [{ label: 'Reinspection needed', value: patch.reinspectionRequired ? 'Yes' : 'No' }] : []),
       ...(patch.reinspectionScheduledAt ? [{ label: 'Reinspection date', value: `${dayText(p?.reinspectionScheduledAt)} → ${dayText(String(patch.reinspectionScheduledAt))}` }] : []),
-      ...(patch.reinspectionCompletedAt ? [{ label: 'Reinspection completed on', value: `${dayText(p?.reinspectionCompletedAt)} → ${dayText(String(patch.reinspectionCompletedAt))}` }] : []),
+      ...(patch.reinspectionCompletedAt ? [{ label: 'Reinspection completed on', value: `${dateText(p?.reinspectionCompletedAt)} → ${dateText(String(patch.reinspectionCompletedAt))}` }] : []),
     ];
   } else if ('checklist' in snap) {
     if (!snap.owner && (d.requiredDocuments || d.preparationNotes)) return unavailable(kind, 'BUYER_SETUP_OWNER_ONLY', 'Only the owner can change these', 'The documents to bring and the notes are the owner’s. Nothing has changed.');

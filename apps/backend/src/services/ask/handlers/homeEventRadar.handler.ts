@@ -1,6 +1,7 @@
 // Moved out of askOrchestrator.service.ts unchanged (decomposition, FRD v1.98;
 // docs/architecture/ASK_ORCHESTRATOR_DECOMPOSITION_REVIEW.md). The handler registers itself, and the orchestrator
 // re-exports the names below so existing imports keep working.
+import { zonedWallClockToUtc } from '../support/homeMoment';
 import { HouseholdRole } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
@@ -643,20 +644,7 @@ type RadarTaskTarget = z.infer<typeof RadarTaskTargetSchema>;
 
 type RadarTaskAnswer = z.infer<typeof RadarTaskAnswerSchema>;
 
-// A wall-clock date and time in `timeZone` as a UTC instant. Two passes so a DST change between the guess and the
-// answer still lands on the right offset.
-export function radarZonedWallClockToUtc(date: string, time: string, timeZone: string): Date {
-  const [year, month, day] = date.split('-').map(Number);
-  const [hours, minutes] = time.split(':').map(Number);
-  const wallClock = Date.UTC(year, month - 1, day, hours, minutes);
-  const offsetAt = (instant: number) => {
-    const parts = new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(instant));
-    const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((candidate) => candidate.type === type)?.value ?? 0);
-    return Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second')) - instant;
-  };
-  const first = wallClock - offsetAt(wallClock);
-  return new Date(wallClock - offsetAt(first));
-}
+export const radarZonedWallClockToUtc = zonedWallClockToUtc;
 
 export function radarDateTimeLabel(value: Date | string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(new Date(value));

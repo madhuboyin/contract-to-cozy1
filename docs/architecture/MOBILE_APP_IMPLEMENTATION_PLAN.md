@@ -949,3 +949,9 @@ Not yet seen on a phone.
 - The three closing-day forms come from the server and need no new app screen. `clockTime` in `capture.ts` turns "2:30 PM" into the `14:30` the server takes; "2:30" alone is asked again, not guessed.
 - Deploy the server first. An older app works with the new forms, but its time field takes only 24-hour times.
 - Not checked on a phone.
+
+### Closing Disclosure file and appointment times (2027-01-01, FRD 1.706)
+
+- Server forms only; the app's existing document, day and time fields draw them. Deploy the server first.
+- `brandCopy` in `Blocks.tsx` now rewrites the old handoff line to the current rule. It matters only for answers saved before 1.703.
+- Not checked on a phone.

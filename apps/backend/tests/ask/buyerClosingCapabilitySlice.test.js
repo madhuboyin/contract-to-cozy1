@@ -128,7 +128,9 @@ test('the buyer status, document and inspection answers carry no desktop link', 
     for (const block of result.blocks) {
       for (const action of block.actions ?? []) {
         assert.equal(action.href, undefined, `${operationId} ${block.id}`);
-        assert.equal(action.operationId, 'BUYER_PLAN_SETUP_COMMAND', `${operationId} ${block.id}`);
+        // The document answer also opens the documents themselves, in Ask (FRD 1.706).
+        const allowed = operationId === 'BUYER_DOCUMENT_READINESS' ? ['BUYER_PLAN_SETUP_COMMAND', 'DOCUMENT_LOOKUP'] : ['BUYER_PLAN_SETUP_COMMAND'];
+        assert.ok(allowed.includes(action.operationId), `${operationId} ${block.id} ${action.operationId}`);
       }
     }
   }
