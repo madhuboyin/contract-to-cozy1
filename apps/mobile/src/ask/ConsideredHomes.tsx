@@ -11,8 +11,8 @@ import { Icon, IconTile } from '../ui/Icon';
 import { TypingContext, useJump } from '../ui/jumpTo';
 import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
-import { HEADING, useTheme } from '../ui/theme';
-import { arrived, costLine, costSoFar, dollars, lostReply, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
+import { HEADING, NUMS, useTheme } from '../ui/theme';
+import { arrived, costLine, costSoFar, dollars, lostReply, monthlyParts, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
 import { ChoiceField } from './ChoiceField';
 import { LoanTerm } from './LoanTerm';
 import { FormCard, FormRow, NAME_FITS, RowName, TextRow } from './FormRows';
@@ -267,6 +267,9 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
       typeof home.livingAreaSqFt === 'number' ? `${home.livingAreaSqFt.toLocaleString('en-US')} sq ft` : null,
     ].filter((s): s is string => !!s);
     const place = [home.addressLine, home.city, home.state].map(p => p?.trim()).filter(Boolean).join(', ');
+    const parts = monthlyParts(home);
+    const partsTotal = parts.reduce((sum, p) => sum + p.cents, 0);
+    const palette = [theme.brand, theme.info, theme.tints[3].fg, theme.caution, theme.positive];
     return (
       <FormSheet visible={open} title={home.label} cancelLabel="Back" onCancel={() => { if (!busy) turn(null); }} onAside={onClose}
         footer={<>{problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}<Btn theme={theme} wide kind="primary" label="I’m under contract" disabled={busy || !online} onPress={() => turn('MOVE')} /></>}>
@@ -287,17 +290,34 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpe
               {est.monthlyCents !== null ? (
                 <View style={styles.kpiCell}>
                   <Text style={[styles.kpiLabel, { color: theme.muted }]}>Est. monthly</Text>
-                  <Text style={[styles.kpiValue, { color: theme.text }]}>{dollars(est.monthlyCents)}/mo</Text>
+                  <Text style={[styles.kpiValue, NUMS, { color: theme.text }]}>{dollars(est.monthlyCents)}/mo</Text>
                 </View>
               ) : null}
               {est.cashToCloseCents !== null ? (
                 <View style={styles.kpiCell}>
                   <Text style={[styles.kpiLabel, { color: theme.muted }]}>Cash to close</Text>
-                  <Text style={[styles.kpiValue, { color: theme.text }]}>{dollars(est.cashToCloseCents)}</Text>
+                  <Text style={[styles.kpiValue, NUMS, { color: theme.text }]}>{dollars(est.cashToCloseCents)}</Text>
                 </View>
               ) : null}
             </View>
           ) : est ? <Text style={[styles.note, { color: theme.muted }]}>{costLine(est)}</Text> : null}
+          {parts.length >= 2 && partsTotal > 0 ? (
+            <View style={styles.breakdown}>
+              <View style={[styles.stackedBar, { backgroundColor: theme.subtle }]}>
+                {parts.map((part, idx) => (
+                  <View key={part.key} style={[styles.stackedSlice, { flex: Math.max((part.cents / partsTotal) * 100, 3), backgroundColor: palette[idx % palette.length] }]} />
+                ))}
+              </View>
+              <View style={styles.legendRow}>
+                {parts.map((part, idx) => (
+                  <View key={part.key} style={styles.legendItem}>
+                    <View style={[styles.legendDot, { backgroundColor: palette[idx % palette.length] }]} />
+                    <Text style={[styles.legendText, NUMS, { color: theme.muted }]}>{part.label} {dollars(part.cents)}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+          ) : null}
           {home.notes ? <Text style={muted}>{home.notes}</Text> : null}
         </View>
         <Group>
@@ -352,6 +372,13 @@ const styles = StyleSheet.create({
   kpiCell: { flex: 1, gap: 2 },
   kpiLabel: { fontSize: 13, lineHeight: 18 },
   kpiValue: { ...HEADING, fontSize: 20, lineHeight: 26 },
+  breakdown: { gap: 8, paddingTop: 2 },
+  stackedBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 },
+  stackedSlice: { height: '100%' },
+  legendRow: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 4 },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  legendDot: { width: 7, height: 7, borderRadius: 4 },
+  legendText: { fontSize: 12, lineHeight: 16 },
   sectionToggle: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 16, paddingVertical: 12, gap: 12 },
   sectionMeta: { flex: 1, gap: 2 },
 });

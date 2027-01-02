@@ -1,9 +1,17 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { IconTile } from '../ui/Icon';
+import { Icon, IconTile } from '../ui/Icon';
 import { Tap } from '../ui/Tap';
-import { HEADING, lift, useTheme } from '../ui/theme';
+import { HEADING, lift, NUMS, useTheme } from '../ui/theme';
 import { RESUME, toolRequest, type PurchaseCard as Purchase } from './buying';
 import type { AskRequest } from './decode';
+
+const JOURNEY_STEPS = [
+  { key: 'EXPLORING', label: 'Plan' },
+  { key: 'OFFER_CONTRACT', label: 'Contract' },
+  { key: 'DUE_DILIGENCE', label: 'Inspection' },
+  { key: 'CLOSING_PREP', label: 'Closing' },
+  { key: 'CLOSED', label: 'Keys' },
+] as const;
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 const daysUntil = (iso: string): { label: string; urgent: boolean; past: boolean } | null => {
@@ -27,6 +35,7 @@ export function PurchaseCard({ purchase, disabled, onPrompt, onAll }: { purchase
     : purchase.owned ? `Yours since ${day(purchase.owned.since)} · ${purchase.owned.days < 1 ? 'first day' : `day ${purchase.owned.days} of 90`}` : null;
   const countdown = purchase.closing ? daysUntil(purchase.closing) : null;
   const pct = Math.round(Math.min(100, Math.max(0, purchase.percent)));
+  const activeStep = purchase.phaseKey ? JOURNEY_STEPS.findIndex(s => s.key === purchase.phaseKey) : -1;
   const button = (label: string, onPress: () => void, primary?: boolean, off = disabled) => (
     <Tap key={label} accessibilityRole="button" accessibilityLabel={label} disabled={off} accessibilityState={{ disabled: off }} onPress={onPress}
       style={({ pressed }) => [styles.button, primary && styles.primaryButton, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: off ? 0.5 : pressed ? 0.8 : 1 }]}>
@@ -60,14 +69,34 @@ export function PurchaseCard({ purchase, disabled, onPrompt, onAll }: { purchase
           </View>
         </View>
       ) : null}
+      {purchase.stage === 'buying' && !purchase.paused && activeStep >= 0 ? (
+        <View accessible accessibilityLabel={`Purchase stage: ${JOURNEY_STEPS[activeStep].label}, step ${activeStep + 1} of ${JOURNEY_STEPS.length}`} style={styles.stepper}>
+          {JOURNEY_STEPS.map((step, idx) => {
+            const done = idx < activeStep;
+            const current = idx === activeStep;
+            return (
+              <View key={step.key} style={styles.stepItem}>
+                <View style={styles.stepTrackRow}>
+                  <View style={[styles.stepLine, idx === 0 && styles.stepLineHidden, { backgroundColor: done || current ? theme.brand : theme.border }]} />
+                  <View style={[styles.stepDot, done ? { backgroundColor: theme.brand } : current ? { backgroundColor: theme.surface, borderWidth: 2.5, borderColor: theme.brand } : { backgroundColor: theme.subtle, borderWidth: 1, borderColor: theme.border }]}>
+                    {done ? <Icon name="check" size={10} color={theme.brandText} strokeWidth={3} /> : current ? <View style={[styles.stepInnerDot, { backgroundColor: theme.brand }]} /> : null}
+                  </View>
+                  <View style={[styles.stepLine, idx === JOURNEY_STEPS.length - 1 && styles.stepLineHidden, { backgroundColor: done ? theme.brand : theme.border }]} />
+                </View>
+                <Text numberOfLines={1} style={[styles.stepLabel, current && styles.strong, { color: current ? theme.brand : done ? theme.text : theme.muted }]}>{step.label}</Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
       {purchase.total ? (
         <View style={styles.progress}>
           <View style={[styles.track, { backgroundColor: theme.subtle }]}>
             <View style={[styles.bar, { backgroundColor: theme.brand, width: `${pct}%` }]} />
           </View>
           <View style={styles.progressMeta}>
-            <Text style={[styles.small, { color: theme.muted }]}>{purchase.done} of {purchase.total} steps done</Text>
-            <Text style={[styles.small, styles.strong, { color: theme.brand }]}>{pct}%</Text>
+            <Text style={[styles.small, NUMS, { color: theme.muted }]}>{purchase.done} of {purchase.total} steps done</Text>
+            <Text style={[styles.small, styles.strong, NUMS, { color: theme.brand }]}>{pct}%</Text>
           </View>
         </View>
       ) : null}
@@ -92,6 +121,14 @@ const styles = StyleSheet.create({
   badge: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   badgeText: { fontSize: 12, fontWeight: '700' },
   pastBox: { borderRadius: 20, borderWidth: 1, padding: 14, gap: 8 },
+  stepper: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 2 },
+  stepItem: { flex: 1, alignItems: 'center', gap: 5 },
+  stepTrackRow: { flexDirection: 'row', alignItems: 'center', width: '100%' },
+  stepLine: { flex: 1, height: 2 },
+  stepLineHidden: { opacity: 0 },
+  stepDot: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  stepInnerDot: { width: 6, height: 6, borderRadius: 3 },
+  stepLabel: { fontSize: 11, lineHeight: 14, textAlign: 'center' },
   heading: { ...HEADING, fontSize: 20, lineHeight: 27 },
   strong: { fontWeight: '600' },
   small: { fontSize: 14, lineHeight: 20 },

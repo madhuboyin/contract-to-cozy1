@@ -80,7 +80,7 @@ const PHASES: Record<string, { label: string; tools: Tool[] }> = {
 };
 
 export interface PurchaseCard {
-  stage: PurchaseStage; label: string; /** Nothing moves until it is resumed. */ paused: boolean;
+  stage: PurchaseStage; phaseKey?: string; label: string; /** Nothing moves until it is resumed. */ paused: boolean;
   /** As the plan holds it: a calendar day, or none. */ closing: string | null;
   /** When it became theirs, and how many days ago. */ owned?: { since: string; days: number }; /** Still open though closing has passed. */ left?: number;
   done: number; total: number; percent: number; /** What the plan says comes next. */ next: string | null; first: Tool; tools: Tool[];
@@ -102,7 +102,7 @@ export function purchaseCard(home: PurchaseHome | undefined): PurchaseCard | nul
   if (!phase) return null;
   const paused = plan.journey.status === 'PAUSED';
   const { completed, total, percent } = plan.journey.progress;
-  return { stage: 'buying', label: paused ? 'Purchase paused' : phase.label, paused, closing: plan.journey.targetCloseDate, done: completed, total, percent,
+  return { stage: 'buying', phaseKey: plan.journey.stage, label: paused ? 'Purchase paused' : phase.label, paused, closing: plan.journey.targetCloseDate, done: completed, total, percent,
     next: paused ? null : plan.nextAction?.title ?? null, first: paused ? { ...NEXT, label: 'Plan status' } : NEXT, tools: paused ? [] : [DATES, ...phase.tools] };
 }
 /** No plan, or not this person's to see: nothing to show, and nothing went wrong. */

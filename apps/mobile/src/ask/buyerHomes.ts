@@ -185,6 +185,25 @@ export function scenarioCost(home: ConsideredHome, inputs: Record<string, unknow
   });
 }
 
+/** Exact monthly cost breakdown from the user's entered numbers (never invents missing values). */
+export function monthlyParts(home: Partial<ConsideredHome>): Array<{ key: string; label: string; cents: number }> {
+  const num = (k: HomeKey) => { const v = home[k]; return typeof v === 'number' && Number.isFinite(v) ? v : null; };
+  const [price, down, rate, term, tax, ins, hoa, util] = (['listPriceCents', 'downPaymentPercent', 'mortgageRatePercent', 'mortgageTermMonths', 'annualPropertyTaxCents', 'annualInsuranceCents', 'hoaMonthlyCents', 'monthlyUtilitiesCents'] as const).map(num);
+  const parts: Array<{ key: string; label: string; cents: number }> = [];
+  if (price !== null && down !== null && rate !== null && term !== null && term >= 1) {
+    const loan = (price * (1 - down / 100)) / 100;
+    const r = rate / 100 / 12;
+    const payment = r === 0 ? loan / term : (loan * r) / (1 - Math.pow(1 + r, -term));
+    const piCents = Math.round(payment * 100);
+    if (piCents > 0) parts.push({ key: 'pi', label: 'Loan (P&I)', cents: piCents });
+  }
+  if (tax !== null && tax > 0) parts.push({ key: 'tax', label: 'Tax', cents: Math.round(tax / 12) });
+  if (ins !== null && ins > 0) parts.push({ key: 'ins', label: 'Insurance', cents: Math.round(ins / 12) });
+  if (hoa !== null && hoa > 0) parts.push({ key: 'hoa', label: 'HOA', cents: Math.round(hoa) });
+  if (util !== null && util > 0) parts.push({ key: 'util', label: 'Utilities', cents: Math.round(util) });
+  return parts;
+}
+
 export const dollars = (cents: number) => '$' + Math.round(cents / 100).toLocaleString('en-US');
 /** "$92,000 to close · $3,140 a month", or what is still needed for it. */
 export function costLine(cost: HomeCost): string {

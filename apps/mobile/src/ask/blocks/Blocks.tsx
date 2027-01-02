@@ -1669,6 +1669,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   // A name and what is recorded for it: a heading like "Recorded value" says nothing, and would be said on every row.
   const plain = block.columns.length === 2 && facts.length === 1 && !sentence && /^(?:recorded )?(?:value|details?|answer)$/i.test(facts[0].label) ? facts[0] : null;
   const isCandidateCompare = block.id === 'candidate-homes-compare' && rest.length > 1;
+  const isTwoHomeCompare = isCandidateCompare && rest.length === 2;
   const isBlankCell = (val: string | undefined) => !val || /^(?:not entered|not recorded|none|unknown|n\/a|—|-)$/i.test(val.trim());
   const availableRows = isCandidateCompare ? block.rows.filter(r => rest.some(c => !isBlankCell(r.values[c.key]))) : block.rows;
   const missingRows = isCandidateCompare && availableRows.length ? block.rows.filter(r => rest.every(c => isBlankCell(r.values[c.key]))) : [];
@@ -1746,7 +1747,41 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
         </View>
       ) : null}
       <View>
-        {plain ? rows.map((row, i) => (
+        {isTwoHomeCompare ? (
+          <View style={styles.compareMatrix}>
+            <View style={[styles.compareHeader, { backgroundColor: theme.subtle, borderColor: theme.border }]}>
+              {rest.map((col, idx) => (
+                <View key={col.key} style={[styles.compareCol, idx === 1 && { borderLeftWidth: StyleSheet.hairlineWidth, borderColor: theme.border, paddingLeft: 10 }]}>
+                  <Text numberOfLines={2} style={[styles.compareHomeName, { color: theme.text }]}>{col.label}</Text>
+                </View>
+              ))}
+            </View>
+            {rows.map((row, i) => (
+              <View key={row.id} style={[styles.compareRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
+                <Text style={[styles.tiny, styles.bold, { color: theme.muted }]}>{row.values[lead.key] ? readable(row.values[lead.key]) : '—'}</Text>
+                <View style={styles.compareCells}>
+                  {rest.map(col => {
+                    const raw = row.values[col.key] ?? '';
+                    const blank = isBlankCell(raw);
+                    const isLowest = /\(lowest\)/i.test(raw);
+                    const cleanVal = blank ? 'Not entered' : readable(raw.replace(/\s*\(lowest\)/i, '').trim());
+                    return (
+                      <View key={col.key} accessible accessibilityLabel={`${col.label}, ${readable(row.values[lead.key] ?? '')}: ${readable(raw || 'Not entered')}`}
+                        style={[styles.compareCell, { backgroundColor: isLowest ? theme.tint : theme.subtle, borderColor: isLowest ? theme.positive : 'transparent' }]}>
+                        <Text style={[styles.compareCellValue, NUMS, { color: blank ? theme.muted : isLowest ? theme.positive : theme.text }]}>{cleanVal}</Text>
+                        {isLowest ? (
+                          <View style={[styles.lowestPill, { backgroundColor: theme.positive }]}>
+                            <Text style={[styles.lowestPillText, { color: theme.brandText }]}>Lowest</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            ))}
+          </View>
+        ) : plain ? rows.map((row, i) => (
           <View key={row.id} style={[styles.factLine, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: theme.border }]}>
             <Fact row theme={theme} label={readable(row.values[lead.key] ?? '—')} value={readable(row.values[plain.key] ?? 'Not recorded')} />
           </View>
@@ -2753,6 +2788,16 @@ const styles = StyleSheet.create({
   legendRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
+  compareMatrix: { gap: 4 },
+  compareHeader: { flexDirection: 'row', borderRadius: 14, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 12, paddingVertical: 10, gap: 10 },
+  compareCol: { flex: 1 },
+  compareHomeName: { ...HEADING, fontSize: 14, lineHeight: 19 },
+  compareRow: { paddingVertical: 10, gap: 6 },
+  compareCells: { flexDirection: 'row', gap: 8 },
+  compareCell: { flex: 1, borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 10, paddingVertical: 8, gap: 4, justifyContent: 'center' },
+  compareCellValue: { fontSize: 15, lineHeight: 20, fontWeight: '600' },
+  lowestPill: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  lowestPillText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.2 },
   tableName: { flexShrink: 1, flexGrow: 1, flexBasis: 130 },
   amount: { alignItems: 'flex-end' },
   amountText: { ...HEADING, fontSize: 19, lineHeight: 26 },
