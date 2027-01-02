@@ -191,6 +191,10 @@ function classifyHttpFailure(status: number): RentCastFetchOutcome {
   return { kind: 'TERMINAL', code: 'INVALID_RESPONSE' };
 }
 
+export function isRentCastEnrichmentEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.RENTCAST_ENRICHMENT_ENABLED?.trim().toLowerCase() !== 'false';
+}
+
 export class RentCastClient {
   private readonly fetchImpl: RentCastFetchLike;
   private readonly readApiKey: () => string | undefined;
@@ -228,6 +232,9 @@ export class RentCastClient {
       }
       return outcome;
     };
+    if (!isRentCastEnrichmentEnabled()) {
+      return finish({ kind: 'NOT_CONFIGURED' }, 'not_configured');
+    }
     const key = this.readApiKey()?.trim();
     if (!key) return finish({ kind: 'NOT_CONFIGURED' }, 'not_configured');
     if (!validRequestAddress(address)) {

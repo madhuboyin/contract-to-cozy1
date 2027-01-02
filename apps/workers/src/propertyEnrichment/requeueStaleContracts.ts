@@ -10,6 +10,7 @@ import {
   RENTCAST_PROVIDER,
   type PropertyEnrichmentJobPayload,
 } from './contracts';
+import { isRentCastEnrichmentEnabled } from './rentCastClient';
 
 export const PROPERTY_ENRICHMENT_CONTRACT_REPLAY_LIMIT = 250;
 
@@ -59,6 +60,9 @@ export async function requeueStalePropertyEnrichmentContracts(
   queue: EnrichmentQueue,
   repository: StaleIdentityRepository = prisma.propertyExternalIdentity,
 ): Promise<ContractReplayResult> {
+  if (!isRentCastEnrichmentEnabled()) {
+    return { selected: 0, enqueued: 0, failed: 0 };
+  }
   const identities = await repository.findMany({
     where: {
       provider: RENTCAST_PROVIDER,

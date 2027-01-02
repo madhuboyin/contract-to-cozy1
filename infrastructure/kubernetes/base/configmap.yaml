@@ -138,6 +138,8 @@ data:
   RADAR_MATCH_PAGE_SIZE: "100"
   WORKER_MUTATING_SWEEPS_ENABLED: "false"
   WORKER_MANUAL_TRIGGERS_ENABLED: "true"
+  # Set to "true" to enable RentCast public-record enrichment on property create/update.
+  RENTCAST_ENRICHMENT_ENABLED: "false"
   # Comma-separated operator-controlled property IDs allowed for scoped
   # acceptance runs. Keep empty until an explicit smoke target is selected.
   SMOKE_TEST_PROPERTY_ALLOWLIST: ""

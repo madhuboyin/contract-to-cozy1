@@ -128,6 +128,12 @@ spec:
                 configMapKeyRef:
                   name: app-config
                   key: ENFORCE_WORKER_MANUAL_TRIGGER_APPROVALS
+            - name: RENTCAST_ENRICHMENT_ENABLED
+              valueFrom:
+                configMapKeyRef:
+                  name: app-config
+                  key: RENTCAST_ENRICHMENT_ENABLED
+                  optional: true
             - name: WORKER_JOB_HIDDEN_ASSET_REFRESH_ENABLED
               valueFrom:
                 configMapKeyRef:

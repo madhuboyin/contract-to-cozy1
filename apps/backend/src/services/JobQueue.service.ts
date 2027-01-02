@@ -207,6 +207,10 @@ export function propertyEnrichmentJobId(propertyId: string, addressVersion: numb
 // -----------------------------------------------------------------------------
 // Job Queue Service
 // -----------------------------------------------------------------------------
+export function isRentCastEnrichmentEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.RENTCAST_ENRICHMENT_ENABLED?.trim().toLowerCase() !== 'false';
+}
+
 export class JobQueueService {
   /**
    * Queue one address-version-scoped enrichment job. The payload intentionally
@@ -216,7 +220,14 @@ export class JobQueueService {
   public async enqueuePropertyEnrichment(
     propertyId: string,
     addressVersion: number,
-  ): Promise<'ENQUEUED' | 'DEDUPLICATED'> {
+  ): Promise<'ENQUEUED' | 'DEDUPLICATED' | 'SKIPPED'> {
+    if (!isRentCastEnrichmentEnabled()) {
+      logger.info(
+        { propertyId, provider: 'RENTCAST', addressVersion },
+        '[PROPERTY-ENRICHMENT] Enqueue skipped — RENTCAST_ENRICHMENT_ENABLED=false',
+      );
+      return 'SKIPPED';
+    }
     const queue = getPropertyEnrichmentQueue();
     const jobId = propertyEnrichmentJobId(propertyId, addressVersion);
     try {
