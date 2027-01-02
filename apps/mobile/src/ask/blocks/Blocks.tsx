@@ -267,7 +267,7 @@ export function SummaryBlock({ block, panel, counted, later, ...props }: { block
   const quiet = !panel && !!(block.supportLine?.trim() || block.bullets?.length);
   const worded = block.id === 'document-lookup-summary' ? (block.chips ?? []).flatMap(c => { const label = documentWords(c.label); return label ? [{ ...c, label }] : []; }) : block.chips ?? [];
   const chips = counted ? [] : worded.filter(c => !`${full} ${line ?? ''}`.toLowerCase().includes(c.label.toLowerCase()));
-  const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded yet|available to classify|currently in negotiation|generated yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
+  const isEmptyState = /^no .*(?:has been recorded|has been imported|recorded (?:for this home )?yet|available to classify|currently in negotiation|generated yet)|has not been (?:recorded|scheduled) yet$/i.test(headline);
   const neutralPanel = isEmptyState || (!mark && block.tone !== 'POSITIVE');
   const showWarningMark = !!mark && !subject && !isEmptyState;
   const closingBlockerMatch = block.id === 'buyer-closing-day-summary' ? /\b(\d+)\s+blockers?\s+remains?\b/i.exec(displayHeadline) : null;
@@ -441,7 +441,18 @@ function TaskItem({ home, taskId, before, ...props }: BlockProps & {
 function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, children, ...props }: ItemSheetProps & { hideMissing?: boolean; afterButtons?: ReactNode }) {
   const theme = useTheme();
   const home = useUploadHome();
-  const state = useItemCard(home, item.entityType === 'INVENTORY_ITEM' ? item.id : null);
+  const [boardItemId, setBoardItemId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!home || item.entityType !== 'STATUS_BOARD_ITEM') { setBoardItemId(null); return; }
+    const request = new AbortController();
+    api.ask.statusBoardItem?.(home, item.id, request.signal).then(
+      id => { if (!request.signal.aborted) setBoardItemId(id); },
+      () => { if (!request.signal.aborted) setBoardItemId(null); },
+    );
+    return () => request.abort();
+  }, [home, item.entityType, item.id]);
+  const cardItemId = item.entityType === 'INVENTORY_ITEM' ? item.id : item.entityType === 'STATUS_BOARD_ITEM' ? boardItemId : null;
+  const state = useItemCard(home, cardItemId);
   const card = state?.kind === 'loaded' ? state.card : null;
   const said = card ? cardMessages(card) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
@@ -1669,7 +1680,7 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
   // A name and what is recorded for it: a heading like "Recorded value" says nothing, and would be said on every row.
   const plain = block.columns.length === 2 && facts.length === 1 && !sentence && /^(?:recorded )?(?:value|details?|answer)$/i.test(facts[0].label) ? facts[0] : null;
   const isCandidateCompare = block.id === 'candidate-homes-compare' && rest.length > 1;
-  const isTwoHomeCompare = isCandidateCompare && rest.length === 2;
+  const isTwoHomeCompare = (block.id === 'candidate-homes-compare' || block.id === 'candidate-homes-cost') && rest.length === 2;
   const isBlankCell = (val: string | undefined) => !val || /^(?:not entered|not recorded|none|unknown|n\/a|—|-)$/i.test(val.trim());
   const availableRows = isCandidateCompare ? block.rows.filter(r => rest.some(c => !isBlankCell(r.values[c.key]))) : block.rows;
   const missingRows = isCandidateCompare && availableRows.length ? block.rows.filter(r => rest.every(c => isBlankCell(r.values[c.key]))) : [];
@@ -1762,9 +1773,9 @@ export function TableBlock({ block, ...props }: { block: Block<'TABLE'> } & Bloc
                 <View style={styles.compareCells}>
                   {rest.map(col => {
                     const raw = row.values[col.key] ?? '';
-                    const blank = isBlankCell(raw);
+                    const blank = isBlankCell(raw) || /^not entered\b/i.test(raw.trim());
                     const isLowest = /\(lowest\)/i.test(raw);
-                    const cleanVal = blank ? 'Not entered' : readable(raw.replace(/\s*\(lowest\)/i, '').trim());
+                    const cleanVal = isBlankCell(raw) ? 'Not entered' : readable(raw.replace(/\s*\(lowest\)/i, '').trim());
                     return (
                       <View key={col.key} accessible accessibilityLabel={`${col.label}, ${readable(row.values[lead.key] ?? '')}: ${readable(raw || 'Not entered')}`}
                         style={[styles.compareCell, { backgroundColor: isLowest ? theme.tint : theme.subtle, borderColor: isLowest ? theme.positive : 'transparent' }]}>

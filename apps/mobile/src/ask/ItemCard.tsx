@@ -221,7 +221,9 @@ export function ItemCard({ state, propertyId, busy, coverFirst, hideMissing, onA
       : card.warranties?.length === 0 && !card.coverNotNeeded ? [{ label: 'No warranty', fg: theme.muted, bg: theme.subtle }] : []),
     ...(card.recalls?.length ? [{ label: 'Safety recall', fg: theme.critical, bg: theme.critical + '18' }]
       : card.recalls !== null ? [{ label: 'No recalls', fg: theme.positive, bg: theme.positive + '18' }] : []),
-    ...(lifePct !== null ? [{ label: `${lifePct}% of lifespan`, fg: lifePct >= 80 ? theme.caution : theme.brand, bg: (lifePct >= 80 ? theme.caution : theme.brand) + '18' }] : []),
+    ...(card.life?.past
+      ? [{ label: 'Past lifespan', fg: theme.critical, bg: theme.critical + '18' }]
+      : lifePct !== null ? [{ label: `${lifePct}% of lifespan`, fg: lifePct >= 80 ? theme.caution : theme.brand, bg: (lifePct >= 80 ? theme.caution : theme.brand) + '18' }] : []),
   ];
   return (
     <View style={styles.stack}>

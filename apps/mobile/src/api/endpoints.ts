@@ -297,6 +297,15 @@ export function createEndpoints(http: Http) {
         (await http.request<{ document: { id: string } }>(`/api/documents/property/${enc(propertyId)}/evidence-upload`, { method: 'POST', form })).data.document.id,
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
+      /** Resolve a Status Board row ID to its underlying inventory item ID so its full ItemCard opens. */
+      statusBoardItem: async (propertyId: string, homeItemId: string, signal?: AbortSignal): Promise<string | null> => {
+        const board = await get<{ items?: Array<{ id?: string; inventoryItemId?: string | null }> }>(
+          `/api/properties/${enc(propertyId)}/status-board?limit=100`,
+          signal,
+        );
+        const match = (board.items ?? []).find(entry => entry.id === homeItemId);
+        return match?.inventoryItemId ?? null;
+      },
       repairWhatIf: async (propertyId: string, itemId: string, answer: Record<string, unknown>, signal: AbortSignal) =>
         (await http.request<WhatIfPreview>(`/api/ask/properties/${enc(propertyId)}/repair-or-replace/${enc(itemId)}/what-if`, { method: 'POST', body: answer, signal })).data,
       itemHistory: (propertyId: string, itemId: string, after: string) =>

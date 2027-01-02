@@ -29,8 +29,8 @@ const FALLBACK_PROMPTS = [
 const ATTENTION: LaunchContext = { surface: 'MOBILE_ASK', capabilityId: 'home-operations', operationId: 'HOME_ACTIONS' };
 const SEE_ALL: AskRequest = { message: 'What needs my attention around the home?', launchContext: ATTENTION };
 /** How tall the picture is, and what the drawn house needs from the end of the name to the card. The more there is to show under it, the smaller. */
-const SCENE = { calm: 336, full: 276, small: 206, buying: 168 };
-const HOUSE = { calm: 200, full: 200, small: 142, buying: 112 };
+const SCENE = { calm: 336, full: 276, small: 206, buying: 192 };
+const HOUSE = { calm: 200, full: 200, small: 142, buying: 136 };
 /** Before labels left from an earlier scan have been looked for. */
 const NO_LABELS: Pick<WalkState, 'items' | 'checked'> = { items: [], checked: true };
 
