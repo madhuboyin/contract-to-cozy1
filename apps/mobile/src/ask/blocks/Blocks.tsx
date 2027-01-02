@@ -19,6 +19,7 @@ import { Btn, PickRow } from '../Interactions';
 import { HowToSteps } from '../HowToSteps';
 import { mentionsHomes } from '../buyerHomes';
 import { cardMessages, ItemCard, saidByCard, useItemCard } from '../ItemCard';
+import { OverdueCleanupBanner, rowOverdueDays } from '../OverdueCleanupSheet';
 import { RoomContents, ScanSuggestions } from '../RoomContents';
 import { RoomStatuses, roomStatusWords, useRoomStatus, useWholeHome } from '../RoomStatus';
 import { filtersHere, hasNext, heldBy, isInstant, NEXT_FROM, type InstantFilter } from '../instantFilters';
@@ -1220,6 +1221,10 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   // Narrowed to nothing: the way out is here, not only at the end of a strip that scrolls.
   const clear = !held && !finding ? narrow.find(f => /^clear (?:all )?filters?$/i.test(f.label) || /(?:^|-)clear-all$/.test(f.id)) : undefined;
   const firstUp = !finding && lead && view !== 'due-soon' && offered(lead).length ? lead : undefined;
+  const cleanupHome = useUploadHome();
+  const staleMaintenanceCount = block.id === 'maintenance-groups' && cleanupHome && (!props.propertyId || cleanupHome === props.propertyId)
+    ? (block.sections.find(s => s.id === 'overdue')?.items ?? []).filter(i => (rowOverdueDays(i.timingLabel) ?? 0) >= 90).length
+    : 0;
   return (
     <View style={styles.list}>
       {narrow.length ? (
@@ -1252,6 +1257,10 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
       {/* Under the filters, so choosing one never moves them from under the finger. */}
       <View style={[styles.list, props.refining ? styles.updating : null]}>
       {firstUp ? <FirstUp item={firstUp} {...props} /> : null}
+      {staleMaintenanceCount >= 2 && cleanupHome ? (
+        <OverdueCleanupBanner propertyId={cleanupHome} staleCount={staleMaintenanceCount} disabled={off}
+          onDone={() => props.onAsk({ message: 'Show my maintenance tasks', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId: 'MAINTENANCE_STATUS' } })} />
+      ) : null}
       <View style={styles.listHead}>
         <View style={styles.headRow}>
           <View style={styles.shrink}><Heading theme={theme}>{block.title}</Heading></View>

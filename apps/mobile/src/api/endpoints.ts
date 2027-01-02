@@ -295,6 +295,22 @@ export function createEndpoints(http: Http) {
       /** Keeps a file for a timeline event (web uploadAskEvidence). It is attached to nothing until its review is confirmed. */
       uploadEventFile: async (propertyId: string, form: UploadForm) =>
         (await http.request<{ document: { id: string } }>(`/api/documents/property/${enc(propertyId)}/evidence-upload`, { method: 'POST', form })).data.document.id,
+      /** Open maintenance tasks for a property, used by the overdue cleanup sheet. */
+      propertyMaintenanceTasks: async (propertyId: string, signal?: AbortSignal) => {
+        const res = await get<{ tasks?: Array<{ id: string; title: string; description?: string | null; status: string; priority?: string | null; source?: string | null; nextDueDate?: string | null }> } | Array<{ id: string; title: string; description?: string | null; status: string; priority?: string | null; source?: string | null; nextDueDate?: string | null }>>(
+          `/api/maintenance-tasks/property/${enc(propertyId)}?includeCompleted=false`,
+          signal,
+        );
+        return Array.isArray(res) ? res : (res.tasks ?? []);
+      },
+      /** Archive a maintenance task by setting its status to CANCELLED (preserves audit history). */
+      archiveMaintenanceTask: async (taskId: string) => {
+        await http.request(`/api/maintenance-tasks/${enc(taskId)}/status`, { method: 'PATCH', body: { status: 'CANCELLED' } });
+      },
+      /** Permanently delete a maintenance task (backend protects ACTION_CENTER tasks). */
+      deleteMaintenanceTask: async (taskId: string) => {
+        await http.request(`/api/maintenance-tasks/${enc(taskId)}`, { method: 'DELETE' });
+      },
       itemCard: (propertyId: string, itemId: string, signal?: AbortSignal) =>
         get<ItemCard>(`/api/properties/${enc(propertyId)}/inventory/items/${enc(itemId)}/card`, signal),
       /** Resolve a Status Board row ID to its underlying inventory item ID so its full ItemCard opens. */
