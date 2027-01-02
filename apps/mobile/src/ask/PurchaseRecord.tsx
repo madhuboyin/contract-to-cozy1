@@ -92,7 +92,8 @@ export function PurchaseTaskDetail({ state, home, item, disabled, ask }: {
   if (state.kind !== 'loaded') return <NotHere state={state} what="task" gone="This task is no longer in your purchase plan." />;
   const task = state.value;
   const complete = item.actions?.find(a => a.operationId === 'BUYER_TASK_COMPLETE');
-  const update = item.actions?.find(a => a.operationId === 'BUYER_TASK_UPDATE');
+  const notNeeded = item.actions?.find(a => a.id === 'buyer-task-not-needed');
+  const update = item.actions?.find(a => a.operationId === 'BUYER_TASK_UPDATE' && a !== notNeeded);
   const may = canChange(task);
   const current = task.dueAt?.slice(0, 10) ?? '';
   const chosen = due ?? current;
@@ -109,6 +110,7 @@ export function PurchaseTaskDetail({ state, home, item, disabled, ask }: {
       <Said title="Done when" text={task.completionCriteria} />
       <Said title="Notes" text={task.notes} />
       {may && complete ? <Btn theme={theme} wide kind="primary" label="Mark complete" disabled={disabled} onPress={() => ask(complete.message, complete.operationId)} /> : null}
+      {may && notNeeded ? <Btn theme={theme} wide label="Not needed" disabled={disabled} onPress={() => ask(notNeeded.message, notNeeded.operationId)} /> : null}
       {may && update ? (
         <>
           {update.message === PLAIN_UPDATE ? null : <Btn theme={theme} wide kind={complete ? 'secondary' : 'primary'} label="Review the change you asked for" disabled={disabled} onPress={() => ask(update.message, update.operationId)} />}

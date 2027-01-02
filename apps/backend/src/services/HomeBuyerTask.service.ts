@@ -513,6 +513,7 @@ export class HomeBuyerTaskService {
             stage: plan.stage,
             ownershipStartedAt: plan.ownershipStartedAt.toISOString(),
             daysSinceOwnershipStart,
+            openFromBeforeClosing: activeBuyerTasks.filter((task) => ['EXPLORING', 'OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'].includes(task.phase)).length,
             progress: {
               resolved,
               total,

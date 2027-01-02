@@ -75,7 +75,7 @@ export interface ItemCardEvent { id: string; title: string; date: string; repair
 /** GET /api/home-buyer-tasks/properties/:propertyId/closing-home (BuyerClosingHomeResponseSchema), as far as the app reads it. */
 export interface PurchaseHome {
   overview: { journey: { status: string; stage: string; targetCloseDate: string | null; progress: { completed: number; total: number; percent: number } }; nextAction: { title: string } | null } | null;
-  recentOwner: { journey: { stage: string; ownershipStartedAt?: string; daysSinceOwnershipStart?: number; progress: { resolved: number; total: number; percent: number } }; evidence?: { openMaterialFindingCount: number } } | null;
+  recentOwner: { journey: { stage: string; ownershipStartedAt?: string; daysSinceOwnershipStart?: number; openFromBeforeClosing?: number; progress: { resolved: number; total: number; percent: number } }; evidence?: { openMaterialFindingCount: number } } | null;
 }
 
 /** GET /api/home-buyer-tasks/properties/:propertyId/tasks/:taskId, as far as the app reads it. Free text and amounts are null for anyone but the owner. */

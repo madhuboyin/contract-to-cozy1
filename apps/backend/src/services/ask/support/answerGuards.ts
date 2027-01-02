@@ -152,11 +152,12 @@ export async function evaluateAskOperationAvailability(input: {
   propertyAccess?: PropertyAccess | null;
   controls: ReturnType<typeof readAskOperationalControls>;
 }): Promise<Map<AskOperationId, AskOperationUnavailableReason | null>> {
-  const operatingMode = input.propertyId && input.propertyAccess && input.controls.audienceDiscoveryEnabled
-    ? operatingModeForOwnershipState((await prisma.propertyOnboarding.findUnique({
+  const ownershipState = input.propertyId && input.propertyAccess && input.controls.audienceDiscoveryEnabled
+    ? (await prisma.propertyOnboarding.findUnique({
       where: { propertyId: input.propertyId }, select: { ownershipState: true },
-    }))?.ownershipState)
-    : 'UNKNOWN';
+    }))?.ownershipState ?? null
+    : null;
+  const operatingMode = operatingModeForOwnershipState(ownershipState);
   const rank = { VIEWER: 1, CONTRIBUTOR: 2, OWNER: 3 } as const;
   const availability = new Map<AskOperationId, AskOperationUnavailableReason | null>();
   for (const definition of Object.values(ASK_OPERATION_DEFINITIONS)) {
@@ -169,7 +170,7 @@ export async function evaluateAskOperationAvailability(input: {
     else if (input.propertyId && input.propertyAccess && input.controls.audienceDiscoveryEnabled
       && !isAskOperationDiscoverableForAudience({
         operationId: definition.operationId, operationVersion: definition.version,
-        accountRole: 'HOMEOWNER', householdRole: input.propertyAccess.role, operatingMode,
+        accountRole: 'HOMEOWNER', householdRole: input.propertyAccess.role, operatingMode, ownershipState,
       })) reason = 'AUDIENCE';
     availability.set(definition.operationId, reason);
   }

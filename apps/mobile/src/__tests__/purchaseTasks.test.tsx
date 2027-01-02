@@ -56,6 +56,16 @@ describe('a purchase task', () => {
     expect(await sent(onAsk)).toEqual({ message: 'Mark this Buyer Plan task complete.', launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: 'e1', operationId: 'BUYER_TASK_COMPLETE', entityType: 'BUYER_TASK', entityId: 't1' } });
   });
 
+  test('left over after closing, it can be marked not needed; the date and person stay the plain change', async () => {
+    mockTask.mockResolvedValue(live());
+    const { onAsk } = await show(list([row({ actions: [...ACTIONS, action('buyer-task-not-needed', 'Not needed', 'Mark this Buyer Plan task as not needed', 'BUYER_TASK_UPDATE')] })]));
+    await press(/^Order the survey/);
+    await screen.findByText('The lender needs it.');
+    expect(screen.getByRole('button', { name: 'Change due date' })).toBeTruthy();
+    await press('Not needed');
+    expect(await sent(onAsk)).toMatchObject({ message: 'Mark this Buyer Plan task as not needed', launchContext: { operationId: 'BUYER_TASK_UPDATE', entityId: 't1' } });
+  });
+
   test('is given to someone in the household, and sent only once someone is chosen', async () => {
     mockTask.mockResolvedValue(live());
     mockPeople.mockResolvedValue([person('u1', 'Sam'), person('u2', 'Alex')]);
@@ -184,4 +194,11 @@ test('the first 90 days: how long it has been theirs, and repairs the inspection
   await press('Repairs from your inspection');
   expect(onPrompt).toHaveBeenCalledWith(expect.objectContaining({ launchContext: expect.objectContaining({ operationId: 'INSPECTION_FINDINGS' }) }));
   expect(purchaseTools('owned').flatMap((g: { tools: Array<{ label: string }> }) => g.tools.map(t => t.label))).toEqual(['What’s left to do', 'Moving tasks', 'First 90 days’ costs', 'Repairs from your inspection', 'Purchase documents']);
+});
+
+test('the card of a new home says what closing left behind, and says nothing when it left nothing', async () => {
+  const card = (openFromBeforeClosing?: number) => purchaseCard({ overview: null, recentOwner: { journey: { stage: 'FIRST_30_DAYS', openFromBeforeClosing, progress: { resolved: 1, total: 2, percent: 50 } } } });
+  expect(card(0)).not.toHaveProperty('left');
+  await render(<PurchaseCard purchase={card(2)} disabled={false} onPrompt={jest.fn()} onAll={jest.fn()} />);
+  expect(screen.getByText('2 tasks from before closing still open')).toBeTruthy();
 });

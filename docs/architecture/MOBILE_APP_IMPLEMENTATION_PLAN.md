@@ -924,6 +924,11 @@ Not yet seen on a phone.
 - Deploy the server first: an older one has no scenario costs, no report ID on buyer findings, and can lose the next page of a buyer list.
 - Not checked on a phone.
 
+### After closing (2027-01-01, FRD 1.703)
+
+- The home card of a new home says how many tasks from before closing are still open. In "What's left to do" they have their own section, and their sheet offers "Not needed" beside "Mark complete"; both are confirmed first.
+- The three new-owner answers were refused by the server's stage rule until now, so the server has to be deployed for them to work.
+
 ### Adding a home and filling in its details (2026-12-30, FRD 1.655)
 
 - Area forms are recognised by `AREA_FORM` in `capture.ts`: every field is shown, none is required, and at least one is. `sharedChoice` finds the who-handles-what questions for the one-press answer.

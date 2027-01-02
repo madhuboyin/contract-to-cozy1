@@ -37,6 +37,7 @@ export function PurchaseCard({ purchase, disabled, onPrompt, onAll }: { purchase
         </View>
       ) : null}
       {purchase.next ? <Text style={[styles.body, { color: theme.text }]}>Next: {purchase.next}</Text> : null}
+      {purchase.left ? <Text style={[styles.body, { color: theme.text }]}>{purchase.left === 1 ? '1 task' : `${purchase.left} tasks`} from before closing still open</Text> : null}
       <View style={styles.buttons}>
         {button(purchase.first.label, () => onPrompt(toolRequest(purchase.first)), true)}
         {purchase.paused ? button('Resume purchase', () => onPrompt(RESUME)) : purchase.tools.map(t => button(t.label, () => onPrompt(toolRequest(t))))}

@@ -137,6 +137,7 @@ export async function confirmAskExecution(userId: string, executionId: string, i
       operatingMode: controls.audiencePolicyEnabled
         ? journeyContextFrom(audienceContext)?.operatingMode ?? 'UNKNOWN'
         : 'UNKNOWN',
+      ownershipState: journeyContextFrom(audienceContext)?.ownershipState,
       purpose: 'EXECUTION',
     }) : null;
     if (!decision?.allowed) {

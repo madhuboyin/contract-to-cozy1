@@ -24,7 +24,7 @@ export function buyerTaskTitleFromMessage(message: string): string | null {
 
 const STOP = new Set(['the', 'a', 'an', 'my', 'our', 'this', 'that', 'closing', 'buyer', 'plan', 'task', 'step', 'item', 'checklist', 'as', 'is', 'are', 'was', 'it', 'i', 'we', 'have', 'has', 'ive', 'please', 'can', 'could', 'would', 'you', 'now', 'again']);
 const VERB = /^\s*(?:please\s+)?(?:(?:can|could|would)\s+you\s+(?:please\s+)?)?(?:(?:i|we)(?:\s+have|'ve)?\s+(?:just\s+)?(?:completed|finished|done)|(?:mark|set|complete|finish|(?:check|tick|cross)\s+off|reschedule|move|push|postpone|delay|unassign|reassign|assign|change|update))\b/i;
-const STATE_WORDS = /\b(?:as\s+)?(?:done|complete|completed|finished)\b/gi;
+const STATE_WORDS = /\b(?:as\s+)?(?:not needed|done|complete|completed|finished)\b/gi;
 
 /** The words that say WHICH task a typed complete or update request means. Everything after the last " to " (the new date or person) is the value, not the task. */
 export function buyerTaskSubjectFromMessage(message: string): string[] {
@@ -48,9 +48,10 @@ export function matchBuyerTask<T extends { title: string }>(words: readonly stri
   return hits.length === 1 ? hits[0] : null;
 }
 
-export type BuyerTaskUpdateAction = 'RESCHEDULE' | 'ASSIGN' | 'UNASSIGN';
+export type BuyerTaskUpdateAction = 'RESCHEDULE' | 'ASSIGN' | 'UNASSIGN' | 'NOT_NEEDED';
 /** The change a typed update asks for, or null when it states none the plan supports (delete, rename and so on are not offered here). */
 export function buyerTaskUpdateActionFromMessage(message: string): BuyerTaskUpdateAction | null {
+  if (/^\s*(?:please\s+)?mark\b.*\bnot needed\s*[.!]*\s*$/i.test(message)) return 'NOT_NEEDED';
   if (/\bunassign\b/i.test(message)) return 'UNASSIGN';
   if (/\b(?:re)?assign\b/i.test(message)) return 'ASSIGN';
   if (/\b(?:reschedule|move|push|postpone|delay)\b|\bdue date\b/i.test(message)) return 'RESCHEDULE';

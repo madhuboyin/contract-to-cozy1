@@ -954,6 +954,8 @@ export const BuyerRecentOwnerTransitionSchema = z.strictObject({
     stage: z.enum(['CLOSED', 'MOVE_IN', 'FIRST_30_DAYS', 'DAYS_31_TO_90']),
     ownershipStartedAt: z.string().datetime(),
     daysSinceOwnershipStart: z.number().int().nonnegative().max(90),
+    /** Tasks meant to be finished by closing that are still open. */
+    openFromBeforeClosing: z.number().int().nonnegative().optional(),
     progress: z.strictObject({
       resolved: z.number().int().nonnegative(),
       total: z.number().int().nonnegative(),

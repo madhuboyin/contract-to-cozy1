@@ -15,7 +15,7 @@ export function taskFollowUp(typed: string, focus: TaskFocus | null): AskRequest
   const message = typed.trim();
   if (!focus || !(NAMES_TASK.test(message) || ABOUT_IT.test(message))) return null;
   const words = message.replace(/^(?:please )?(?:(?:can|could|would) you (?:please )?)?/i, '');
-  const operationId = /^(?:reschedule|assign|reassign|unassign|move|postpone|delay|change|update)\b/i.test(words) ? 'BUYER_TASK_UPDATE'
+  const operationId = /^(?:reschedule|assign|reassign|unassign|move|postpone|delay|change|update)\b|^mark\b.*\bnot needed\b/i.test(words) ? 'BUYER_TASK_UPDATE'
     : /^(?:complete|finish)\b|^mark\b.*\b(?:complete|completed|done)\b/i.test(words) ? 'BUYER_TASK_COMPLETE'
       : /^(?:who|what|when|why|how|explain|show|tell|does|is)\b/i.test(words) ? 'BUYER_PLAN_STATUS' : null;
   return operationId ? { message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: focus.executionId, operationId, entityType: 'BUYER_TASK', entityId: focus.taskId } } : null;

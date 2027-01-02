@@ -298,6 +298,7 @@ export async function executeOperationCore(
       operatingMode: controls.audiencePolicyEnabled
         ? journeyContextFrom(composedContext)?.operatingMode ?? 'UNKNOWN'
         : 'UNKNOWN',
+      ownershipState: journeyContextFrom(composedContext)?.ownershipState,
       purpose: 'EXECUTION',
     });
     if (trace?.audience) {

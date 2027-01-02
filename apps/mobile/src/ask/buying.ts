@@ -71,7 +71,7 @@ const PHASES: Record<string, { label: string; tools: Tool[] }> = {
 export interface PurchaseCard {
   stage: PurchaseStage; label: string; /** Nothing moves until it is resumed. */ paused: boolean;
   /** As the plan holds it: a calendar day, or none. */ closing: string | null;
-  /** When it became theirs, and how many days ago. */ owned?: { since: string; days: number };
+  /** When it became theirs, and how many days ago. */ owned?: { since: string; days: number }; /** Still open though closing has passed. */ left?: number;
   done: number; total: number; percent: number; /** What the plan says comes next. */ next: string | null; first: Tool; tools: Tool[];
 }
 
@@ -81,9 +81,9 @@ export function purchaseCard(home: PurchaseHome | undefined): PurchaseCard | nul
   if (owner) {
     const phase = PHASES[owner.journey.stage];
     const { resolved, total, percent } = owner.journey.progress;
-    const { ownershipStartedAt: since, daysSinceOwnershipStart: days } = owner.journey;
+    const { ownershipStartedAt: since, daysSinceOwnershipStart: days, openFromBeforeClosing: left } = owner.journey;
     return phase ? { stage: 'owned', label: phase.label, paused: false, closing: null, done: resolved, total, percent, next: null, first: LEFT,
-      tools: owner.evidence?.openMaterialFindingCount ? [...phase.tools, REPAIRS] : phase.tools, ...(since && days !== undefined ? { owned: { since, days } } : {}) } : null;
+      tools: owner.evidence?.openMaterialFindingCount ? [...phase.tools, REPAIRS] : phase.tools, ...(since && days !== undefined ? { owned: { since, days } } : {}), ...(left ? { left } : {}) } : null;
   }
   const plan = home?.overview;
   if (!plan || !['ACTIVE', 'PAUSED'].includes(plan.journey.status)) return null;

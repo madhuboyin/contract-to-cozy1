@@ -1,4 +1,4 @@
-import type { HouseholdRole } from '@prisma/client';
+import type { HouseholdRole, OnboardingOwnershipState } from '@prisma/client';
 import type { AskOperatingMode } from '../skills/context/propertyJourneyContext.contract';
 import { PROPERTY_JOURNEY_CONTEXT_PROVIDER } from '../skills/context/propertyJourneyContext.contract';
 import { SKILL_DEFINITIONS } from '../skills/skillRegistry';
@@ -29,6 +29,8 @@ export interface AskAudiencePolicy {
   policyVersion: typeof ASK_AUDIENCE_POLICY_VERSION;
   eligibleAccountRoles: readonly AskAccountRole[];
   eligibleOperatingModes: readonly AskOperatingMode[];
+  /** Also answered in the first 90 days after closing, when the home is owned but its purchase plan still has open work. */
+  recentOwner: boolean;
   minimumHouseholdRole: AskPropertyRoleFloor;
   unknownModeBehavior: AskAudienceUnknownModeBehavior;
   ineligibleTypedRequestBehavior: AskAudienceIneligibleTypedRequestBehavior;
@@ -52,7 +54,7 @@ const OWNER_LIFECYCLE_MODES: readonly AskOperatingMode[] = ['OWNING', 'SELLING']
 function definePolicy(
   operationId: AskOperationId,
   eligibleOperatingModes: readonly AskOperatingMode[],
-  options: Partial<Pick<AskAudiencePolicy, 'unknownModeBehavior' | 'ineligibleTypedRequestBehavior' | 'discoveryBehavior' | 'journeyPresentation'>> = {},
+  options: Partial<Pick<AskAudiencePolicy, 'unknownModeBehavior' | 'ineligibleTypedRequestBehavior' | 'discoveryBehavior' | 'journeyPresentation' | 'recentOwner'>> = {},
 ): AskAudiencePolicy {
   const operation = getAskOperationDefinition(operationId);
   return Object.freeze({
@@ -61,6 +63,7 @@ function definePolicy(
     policyVersion: ASK_AUDIENCE_POLICY_VERSION,
     eligibleAccountRoles: ['HOMEOWNER'] as const,
     eligibleOperatingModes: Object.freeze([...eligibleOperatingModes]),
+    recentOwner: options.recentOwner ?? false,
     minimumHouseholdRole: operation.propertyRoleFloor,
     unknownModeBehavior: options.unknownModeBehavior ?? (eligibleOperatingModes.includes('UNKNOWN') ? 'ALLOW_GENERAL' : 'EXPLAIN'),
     ineligibleTypedRequestBehavior: options.ineligibleTypedRequestBehavior ?? 'EXPLAIN',
@@ -300,14 +303,15 @@ const POLICIES: readonly AskAudiencePolicy[] = [
   // active BUYING journey; UNKNOWN receives the standard context-required
   // explanation and OWNING/SELLING audiences do not discover them. Command
   // role floors still come from the immutable operation definitions.
-  definePolicy('BUYER_PLAN_STATUS', ['BUYING']),
-  definePolicy('BUYER_DEADLINES', ['BUYING']),
+  // The exception is the plan's own open work, which carries on for 90 days after closing (recentOwner).
+  definePolicy('BUYER_PLAN_STATUS', ['BUYING'], { recentOwner: true }),
+  definePolicy('BUYER_DEADLINES', ['BUYING'], { recentOwner: true }),
   definePolicy('BUYER_DOCUMENT_READINESS', ['BUYING']),
   definePolicy('BUYER_INSPECTION_REVIEW', ['BUYING']),
-  definePolicy('BUYER_TASK_COMPLETE', ['BUYING']),
+  definePolicy('BUYER_TASK_COMPLETE', ['BUYING'], { recentOwner: true }),
   definePolicy('BUYER_TASK_CREATE', ['BUYING']),
-  definePolicy('BUYER_TASK_UPDATE', ['BUYING']),
-  definePolicy('BUYER_MOVE_STATUS', ['BUYING']),
+  definePolicy('BUYER_TASK_UPDATE', ['BUYING'], { recentOwner: true }),
+  definePolicy('BUYER_MOVE_STATUS', ['BUYING'], { recentOwner: true }),
   definePolicy('BUYER_FINANCING_READINESS', ['BUYING']),
   definePolicy('BUYER_TITLE_ESCROW_READINESS', ['BUYING']),
   definePolicy('BUYER_WALKTHROUGH_READINESS', ['BUYING']),
@@ -315,7 +319,7 @@ const POLICIES: readonly AskAudiencePolicy[] = [
   definePolicy('BUYER_CLOSING_DAY_READINESS', ['BUYING']),
   definePolicy('BUYER_CONTRACT_TIMELINE', ['BUYING']),
   definePolicy('BUYER_NEGOTIATION_READINESS', ['BUYING']),
-  definePolicy('BUYER_COST_READINESS', ['BUYING']),
+  definePolicy('BUYER_COST_READINESS', ['BUYING'], { recentOwner: true }),
   definePolicy('BUYER_FINDING_DISPOSITION', ['BUYING']),
   definePolicy('BUYER_LIFECYCLE_UPDATE', ['BUYING']),
 ];
@@ -335,6 +339,7 @@ export function evaluateAskAudienceApplicability(input: {
   accountRole: AskAccountRole;
   householdRole: HouseholdRole;
   operatingMode: AskOperatingMode;
+  ownershipState?: OnboardingOwnershipState | null;
   purpose: 'EXECUTION' | 'DISCOVERY';
 }): AskAudienceApplicabilityDecision {
   const base = { policyVersion: input.policy.policyVersion, operatingMode: input.operatingMode } as const;
@@ -344,7 +349,8 @@ export function evaluateAskAudienceApplicability(input: {
   if (input.policy.minimumHouseholdRole && ROLE_RANK[input.householdRole] < ROLE_RANK[input.policy.minimumHouseholdRole]) {
     return { ...base, outcome: 'INAPPLICABLE_BLOCK', allowed: false, discoverable: false, reasonCode: 'ASK_PERMISSION_REQUIRED' };
   }
-  const eligible = input.policy.eligibleOperatingModes.includes(input.operatingMode);
+  const eligible = input.policy.eligibleOperatingModes.includes(input.operatingMode)
+    || (input.policy.recentOwner && input.ownershipState === 'RECENT_OWNER');
   if (input.purpose === 'DISCOVERY') {
     if (!eligible || input.policy.discoveryBehavior === 'HIDE') {
       return { ...base, outcome: 'HIDDEN', allowed: false, discoverable: false, reasonCode: 'ASK_AUDIENCE_NOT_DISCOVERABLE' };
@@ -385,6 +391,7 @@ export function isAskOperationDiscoverableForAudience(input: {
   accountRole: AskAccountRole;
   householdRole: HouseholdRole;
   operatingMode: AskOperatingMode;
+  ownershipState?: OnboardingOwnershipState | null;
 }): boolean {
   const policy = getAskAudiencePolicy(input.operationId, input.operationVersion ?? '1.0');
   if (!policy) return true;

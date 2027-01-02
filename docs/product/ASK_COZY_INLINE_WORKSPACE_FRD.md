@@ -1,5 +1,11 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.703 — Home Buyer after closing: a new owner's purchase answers work, and nothing closing left behind is hidden.**
+- **Fixed: answers refused after closing.** Once a home is owned, the stage rule treated every buyer operation as buying-only, so a new owner's "What's left to do", "Moving tasks" and "First 90 days' costs" (app and website) got "This home isn't in a purchase". The plan status, deadlines, move status, cost readiness, and completing or changing a task are now also answered while the home is `RECENT_OWNER` (`recentOwner` on `AskAudiencePolicy`). Contract, loan, disclosure, walkthrough, closing day, adding a closing task and pausing or cancelling stay buying-only. An established owner still gets the stage notice.
+- **Tasks left from before closing.** They hold up the move into regular home care on day 90 (`ensureRecurringHandoff`), and were not shown. They now have their own section, the answer says what they hold up, and each can be marked complete or, new, not needed (`buyer-task-not-needed`, confirmed like every change). The app's home card says how many there are (`openFromBeforeClosing`). This corrects 1.702: the plan moves by itself after day 90 only when none of these is open.
+- **After closing, "deadlines" are the first 90 days.** A home that never had a purchase plan is told nothing is waiting, not to start one.
+- **Tests:** the same questions at all four stages (under contract, new owner, established owner, preparing to sell). Not run on a phone, a real database or the AI service.
+
 **Revision 1.702 — Home Buyer, steps 2 and 3: homes being considered, purchase tasks and the first 90 days, in the app.**
 - **Homes you're considering (app).** Each home has its own page: facts, estimated monthly and upfront cost, editing, cost scenarios, removal (asked first) and "I'm under contract" with a review of what moves. Which homes are compared can be chosen. The form leads with the address (lookup, typing always allowed), names a home from it, and refuses malformed numbers ("4,50,000") instead of reading them as something else. Server: `listAskCandidateScenarios` also returns each scenario's `cost` and the home's `asEntered` cost.
 - **Purchase tasks (app).** A `BUYER_TASK` row opens the live task (`GET /home-buyer-tasks/properties/:id/tasks/:taskId`): status, due date, who has it, whether it holds up closing, why it matters and when it is done. Mark complete, change the date and assign are offered only when the live task allows them, name the task by ID, and are confirmed in Ask as before.
@@ -612,7 +618,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.702
+**Version:** 1.703
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

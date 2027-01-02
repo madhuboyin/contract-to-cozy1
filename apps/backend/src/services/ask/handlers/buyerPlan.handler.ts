@@ -102,6 +102,14 @@ async function loadBuyerPlanContext(userId: string, propertyId: string) {
   });
 }
 
+/** Tasks that were meant to be finished by closing. One still open holds up the day-90 move into regular home care (ensureRecurringHandoff). */
+const BEFORE_CLOSING_PHASES: ReadonlyArray<string | null> = ['EXPLORING', 'OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'];
+const AFTER_CLOSING_PHASES: ReadonlyArray<string | null> = ['MOVE_IN', 'FIRST_30_DAYS', 'DAYS_31_TO_90', 'RECURRING_HOME'];
+
+/** A home already owned has nothing waiting on a purchase, so it is never told to start a plan. */
+const noPlanBody = (mode: string, body: string): string => (['HOMEOWNER', 'NEW_HOME'].includes(mode)
+  ? 'This home is already yours and has no purchase plan, so nothing from a purchase is waiting. Your maintenance and home actions cover what comes next.' : body);
+
 function buyerNotActiveResult(propertyId: string, contextVersion: string | null, body: string): AskOperationResult {
   return {
     status: 'NOT_APPLICABLE',
@@ -208,7 +216,7 @@ async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?
         ].filter(Boolean).join(' '),
         tone: task.status === 'BLOCKED' ? 'CAUTION' : 'DEFAULT', actions: [] },
         { type: 'GROUPED_LIST', id: 'buyer-task-update-options', title: 'Selected task', description: 'Ask about this task or open its details.', filters: [], actions: [],
-          sections: [{ id: 'selected', title: 'Current selection', count: 1, items: [buyerDeadlineTaskRow(task, task.editable ? buyerTaskItemActions((await ensurePropertyAccess(userId, propertyId)).role) : [])] }] },
+          sections: [{ id: 'selected', title: 'Current selection', count: 1, items: [buyerDeadlineTaskRow(task, task.editable ? buyerTaskItemActions((await ensurePropertyAccess(userId, propertyId)).role, Boolean(data.ownership) && BEFORE_CLOSING_PHASES.includes(task.phase)) : [])] }] },
         BUYER_PROFESSIONAL_BOUNDARY],
       suggestions: [],
     };
@@ -216,22 +224,36 @@ async function buyerPlanStatusResult(userId: string, propertyId: string, taskId?
   if (data.ownership) {
     const { stage, progress } = data.ownership;
     const tasks = (await HomeBuyerTaskService.getTasks(userId, propertyId)).filter(task =>
-      ['MOVE_IN', 'FIRST_30_DAYS', 'DAYS_31_TO_90', 'RECURRING_HOME'].includes(task.phase)
-      && task.applicability !== 'NOT_APPLICABLE' && ['PENDING', 'IN_PROGRESS', 'BLOCKED'].includes(task.status));
+      task.applicability !== 'NOT_APPLICABLE' && ['PENDING', 'IN_PROGRESS', 'BLOCKED'].includes(task.status));
+    const ahead = tasks.filter(task => AFTER_CLOSING_PHASES.includes(task.phase));
+    const left = tasks.filter(task => BEFORE_CLOSING_PHASES.includes(task.phase));
+    const due = (data.ownership.daysSinceOwnershipStart ?? 0) >= 90;
+    const many = (count: number, one: string, more: string) => `${count} ${count === 1 ? one : more}`;
     const { role } = await ensurePropertyAccess(userId, propertyId);
-    const page = buyerPage(message, tasks.length);
+    const shown = [...ahead, ...left];
+    const page = buyerPage(message, shown.length);
+    const rows = page.rows(shown);
     const blocks: AskOperationResult['blocks'] = [{
       type: 'SUMMARY', id: 'buyer-plan-status-summary', title: buyerJourneyStageLabel(stage) + ' · ' + progress.percent + '% complete',
-      body: tasks.length ? `Next up: ${tasks[0].title}. ${tasks.length} ownership tasks remain.` : 'No open transition tasks remain. Review handoff in Purchase tools.',
-      actions: [], tone: 'DEFAULT',
+      body: [
+        ahead.length ? `Next up: ${ahead[0].title}. ${many(ahead.length, 'task is', 'tasks are')} still open for your first 90 days.` : 'Nothing is left to do for your first 90 days.',
+        left.length
+          ? `${many(left.length, 'task', 'tasks')} from before closing ${left.length === 1 ? 'was' : 'were'} never finished. Mark each one complete or not needed: ${due ? 'your 90 days are up, and' : 'until then,'} your open tasks can’t move into your regular home care${due ? ' until you do' : ' on day 90'}.`
+          : ahead.length ? 'On day 90, anything still open moves into your regular home care.' : 'On day 90 this home moves into regular home care by itself.',
+      ].join(' '),
+      actions: [], tone: left.length ? 'CAUTION' : 'DEFAULT',
     }];
-    if (tasks.length) blocks.push({ type: 'GROUPED_LIST', id: 'buyer-task-update-options', title: 'Your first 90 days',
-      description: page.caption, filters: page.filters, actions: [], sections: [{ id: 'ownership', title: 'Open tasks', count: tasks.length,
-        items: page.rows(tasks).map(task => buyerDeadlineTaskRow(task, task.planStatus === 'ACTIVE' ? buyerTaskItemActions(role) : [])) }] });
+    const section = (id: string, title: string, all: typeof tasks) => {
+      const here = rows.filter(row => all.includes(row));
+      return here.length ? [{ id, title, count: all.length, items: here.map(task => buyerDeadlineTaskRow(task, task.planStatus === 'ACTIVE' ? buyerTaskItemActions(role, id === 'before-closing') : [])) }] : [];
+    };
+    if (shown.length) blocks.push({ type: 'GROUPED_LIST', id: 'buyer-task-update-options', title: 'Your first 90 days',
+      description: page.caption, filters: page.filters, actions: [],
+      sections: [...section('ownership', 'Open tasks', ahead), ...section('before-closing', 'Left from before closing', left)] });
     return { status: 'ANSWERED', blocks, contextVersion: data.contextVersion, suggestions: [], parameters: { viewState: buildBuyerDeadlinesViewState(null, null) } };
   }
   if (data.presentationMode === 'CANDIDATE' || !data.overview) {
-    return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there is no closing status to show. Starting a Buyer Plan is not currently available in Ask.');
+    return buyerNotActiveResult(propertyId, data.contextVersion, noPlanBody(data.presentationMode, 'This purchase property does not have an active Buyer Plan yet, so there is no closing status to show. Starting a Buyer Plan is not currently available in Ask.'));
   }
   const { overview } = data;
   const remaining = Math.max(overview.journey.progress.total - overview.journey.progress.completed, 0);
@@ -331,9 +353,12 @@ export const BUYER_TASK_ITEM_ACTIONS = [
   { id: 'buyer-task-update', label: 'Change date or assignment', message: 'Update this Buyer Plan task.', operationId: 'BUYER_TASK_UPDATE' },
 ] as const;
 
-export function buyerTaskItemActions(role: HouseholdRole) {
+/** Only for a task left over after closing: some of what a plan asks for never applied to this purchase. */
+const BUYER_TASK_NOT_NEEDED = { id: 'buyer-task-not-needed', label: 'Not needed', message: 'Mark this Buyer Plan task as not needed', operationId: 'BUYER_TASK_UPDATE' } as const;
+
+export function buyerTaskItemActions(role: HouseholdRole, leftover = false) {
   if (role === HouseholdRole.VIEWER) return [];
-  return BUYER_TASK_ITEM_ACTIONS.map(({ id, label, message, operationId }) => ({ id, label, message, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId }));
+  return [...BUYER_TASK_ITEM_ACTIONS, ...(leftover ? [BUYER_TASK_NOT_NEEDED] : [])].map(({ id, label, message, operationId }) => ({ id, label, message, style: 'SECONDARY' as const, interactionType: 'MUTATE_RECORD' as const, operationId }));
 }
 
 // A blocking-task row of the deadlines list: the task's identity and the declared task actions (empty for viewers). The row links to no
@@ -354,8 +379,10 @@ async function buyerDeadlinesResult(userId: string, propertyId: string, message:
   const context = await loadBuyerPlanContext(userId, propertyId);
   if (context.status !== 'AVAILABLE' || !context.data) return buyerNotActiveResult(propertyId, null, 'Ask could not load this purchase’s deadlines right now.');
   const { data } = context;
+  // After closing there is no closing to be due before: what is open is the first 90 days.
+  if (data.ownership) return buyerPlanStatusResult(userId, propertyId, null, message);
   if (data.presentationMode === 'CANDIDATE' || !data.overview) {
-    return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there are no recorded closing deadlines.');
+    return buyerNotActiveResult(propertyId, data.contextVersion, noPlanBody(data.presentationMode, 'This purchase property does not have an active Buyer Plan yet, so there are no recorded closing deadlines.'));
   }
   const { overview } = data;
   const [request, search = ''] = message.split(' · search ');
@@ -853,6 +880,7 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
   }
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const actionLabel = action === 'UNASSIGN' ? 'unassign' : action === 'ASSIGN' ? 'assign' : action === 'RESCHEDULE' ? 'reschedule' : 'update';
+  const notNeeded = action === 'NOT_NEEDED';
   return {
     status: 'NEEDS_CONFIRMATION', reasonCode: 'BUYER_TASK_UPDATE_CONFIRMATION_REQUIRED', contextVersion: buyerTaskVersion(matched),
     parameters: {
@@ -867,9 +895,9 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
       sourceExecutionId: sourceExecutionId ?? null,
       confirmationVersion: 1, confirmationExpiresAt: expiresAt.toISOString(),
     },
-    blocks: [{ type: 'SUMMARY', id: 'buyer-task-update-review', title: `Review this ${actionLabel}`, body: 'No shared Buyer Plan record has changed yet.', tone: 'DEFAULT', actions: [] }],
+    blocks: [{ type: 'SUMMARY', id: 'buyer-task-update-review', title: notNeeded ? 'Mark this task not needed?' : `Review this ${actionLabel}`, body: 'No shared Buyer Plan record has changed yet.', tone: 'DEFAULT', actions: [] }],
     confirmation: {
-      confirmationId: `buyer-task-update-${matched.id}-1`, version: 1, title: `${actionLabel.charAt(0).toUpperCase()}${actionLabel.slice(1)} ${matched.title}?`,
+      confirmationId: `buyer-task-update-${matched.id}-1`, version: 1, title: notNeeded ? `Mark ${matched.title} as not needed?` : `${actionLabel.charAt(0).toUpperCase()}${actionLabel.slice(1)} ${matched.title}?`,
       description: 'This command writes through the Buyer Plan and preserves closing readiness.',
       // B04 fix: RESCHEDULE previously showed only the new date, with no
       // current-value disclosure at all, and an unconditional
@@ -880,12 +908,12 @@ async function buyerTaskUpdateResult(userId: string, propertyId: string, message
       // editableFields (not duplicated here as read-only text), matching
       // CONF-002/CONF-003's shape and the same "old/new date disclosed"
       // standard Maintenance already meets.
-      fields: [{ label: 'Task', value: matched.title }, { label: 'Action', value: actionLabel },
+      fields: [{ label: 'Task', value: matched.title }, { label: 'Action', value: notNeeded ? 'Mark as not needed' : actionLabel },
         ...(action === 'RESCHEDULE' ? [{ label: 'Current due date', value: humanDate(matched.dueAt) ?? 'Not scheduled' }] : []),
         ...(action !== 'RESCHEDULE' && dueDate ? [{ label: 'New due date', value: dueDate }] : []),
         ...(assignee ? [{ label: 'Assignee', value: assignee.user.email }] : [])],
       editableFields: action === 'RESCHEDULE' && dueDate ? [{ key: 'dueAt', label: 'New due date', type: 'DATE' as const, value: dueDate }] : [],
-      confirmLabel: `Confirm ${actionLabel}`, consentText: `I authorize this ${actionLabel} of the shared Buyer Plan.`, expiresAt: expiresAt.toISOString(),
+      confirmLabel: notNeeded ? 'Mark not needed' : `Confirm ${actionLabel}`, consentText: notNeeded ? 'This task doesn’t apply to this purchase.' : `I authorize this ${actionLabel} of the shared Buyer Plan.`, expiresAt: expiresAt.toISOString(),
     }, suggestions: [],
   };
 }
@@ -895,7 +923,7 @@ async function buyerMoveStatusResult(userId: string, propertyId: string, message
   if (context.status !== 'AVAILABLE' || !context.data) return buyerNotActiveResult(propertyId, null, 'Ask could not load this purchase’s move status right now.');
   const { data } = context;
   if (data.presentationMode === 'CANDIDATE' || (!data.overview && !data.ownership)) {
-    return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there is no move status to review.');
+    return buyerNotActiveResult(propertyId, data.contextVersion, noPlanBody(data.presentationMode, 'This purchase property does not have an active Buyer Plan yet, so there is no move status to review.'));
   }
   // Free-form task descriptions are owner-only (owner policy 2026-11-12): they cannot be guaranteed free of financing, contract, contact or access details. Structured status, priority and due date stay shared.
   const moveRole = (await ensurePropertyAccess(userId, propertyId)).role;
@@ -1405,7 +1433,7 @@ async function buyerCostReadinessResult(userId: string, propertyId: string, mess
   if (context.status !== 'AVAILABLE' || !context.data) return buyerNotActiveResult(propertyId, null, 'Ask could not load this purchase’s near-term costs right now.');
   const { data } = context;
   if (data.presentationMode === 'CANDIDATE' || (!data.overview && !data.ownership)) {
-    return buyerNotActiveResult(propertyId, data.contextVersion, 'This purchase property does not have an active Buyer Plan yet, so there are no recorded near-term costs.');
+    return buyerNotActiveResult(propertyId, data.contextVersion, noPlanBody(data.presentationMode, 'This purchase property does not have an active Buyer Plan yet, so there are no recorded near-term costs.'));
   }
   const costOwner = (await ensurePropertyAccess(userId, propertyId)).role === HouseholdRole.OWNER;
   const tasks = await HomeBuyerTaskService.getTasks(userId, propertyId);

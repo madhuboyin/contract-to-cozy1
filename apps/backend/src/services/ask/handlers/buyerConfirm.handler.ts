@@ -172,6 +172,7 @@ async function confirmBuyerTaskUpdate(ctx: ConfirmCapabilityContext): Promise<Co
     const dueAt = typeof parameters.buyerTaskDueAt === 'string' ? parameters.buyerTaskDueAt : undefined;
     const assigneeUserId = parameters.buyerTaskAssigneeUserId === null ? null : typeof parameters.buyerTaskAssigneeUserId === 'string' ? parameters.buyerTaskAssigneeUserId : undefined;
     const updated = await HomeBuyerTaskService.updateTask(userId, execution.propertyId, task.id, {
+      ...(buyerAction === 'NOT_NEEDED' ? { status: 'NOT_NEEDED' as const } : {}),
       ...(buyerAction === 'RESCHEDULE' && dueAt ? { dueAt } : {}),
       ...(buyerAction === 'ASSIGN' || buyerAction === 'UNASSIGN' ? { assignedToUserId: assigneeUserId } : {}),
     });
@@ -183,6 +184,7 @@ async function confirmBuyerTaskUpdate(ctx: ConfirmCapabilityContext): Promise<Co
         details: [
           { label: 'Task', value: updated.title },
           ...(dueAt ? [{ label: 'New due date', value: dueAt }] : []),
+          ...(buyerAction === 'NOT_NEEDED' ? [{ label: 'Status', value: 'Not needed' }] : []),
         ],
         actions: [receiptFollowUpAction('BUYER_PLAN')],
       }],
