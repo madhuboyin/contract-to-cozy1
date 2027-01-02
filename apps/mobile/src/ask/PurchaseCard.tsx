@@ -10,7 +10,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { timeZon
 /** The home being bought, or just bought: where it stands, what comes next, and the way to everything else about it. */
 export function PurchaseCard({ purchase, disabled, onPrompt, onAll }: { purchase: Purchase; disabled: boolean; onPrompt(request: AskRequest): void; onAll(): void }) {
   const theme = useTheme();
-  const closing = purchase.closing && Number.isFinite(Date.parse(purchase.closing)) ? `Target closing ${day(purchase.closing)}` : null;
+  const closing = purchase.closing && Number.isFinite(Date.parse(purchase.closing)) ? `Target closing ${day(purchase.closing)}`
+    : purchase.owned ? `Yours since ${day(purchase.owned.since)} · ${purchase.owned.days < 1 ? 'first day' : `day ${purchase.owned.days} of 90`}` : null;
   const button = (label: string, onPress: () => void, primary?: boolean, off = disabled) => (
     <Tap key={label} accessibilityRole="button" accessibilityLabel={label} disabled={off} accessibilityState={{ disabled: off }} onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: primary ? theme.brand : theme.subtle, opacity: off ? 0.5 : pressed ? 0.8 : 1 }]}>

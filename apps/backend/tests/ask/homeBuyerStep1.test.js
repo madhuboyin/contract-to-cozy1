@@ -59,6 +59,18 @@ test('a deadline chip, search or page stays on the deadlines it came from', asyn
   }
 });
 
+test('the next page of a buyer list stays on that list; the same words typed are a new question', async (t) => {
+  const original = prisma.askExecution.findFirst;
+  t.after(() => { prisma.askExecution.findFirst = original; });
+  const message = 'Update this Buyer Plan task. · results page 2';
+  for (const operationId of ['BUYER_PLAN_STATUS', 'BUYER_MOVE_STATUS', 'BUYER_COST_READINESS', 'BUYER_TASK_UPDATE', 'BUYER_FINDING_DISPOSITION', 'PROPERTY_BRIEF']) {
+    prisma.askExecution.findFirst = async () => ({ id: 'e1', operationId, message: 'x', status: 'ANSWERED', parametersJson: {}, resultJson: { blocks: [] }, createdAt: new Date() });
+    const resolved = await resolveAskFollowUpMessage({ userId: 'u', sessionId: 's', propertyId: 'p', message, declaredSourceExecutionId: 'e1' });
+    assert.equal(resolved.forcedOperationId, operationId === 'PROPERTY_BRIEF' ? null : operationId, operationId);
+    if (resolved.forcedOperationId) assert.equal(resolved.effectiveMessage, message);
+  }
+});
+
 test('history about no home asks only for conversations with no home, of this person', async (t) => {
   const where = askSessionHistoryWhere({ userId: 'u', propertyId: null, now: new Date(), retentionDays: 30 });
   assert.equal(where.userId, 'u');

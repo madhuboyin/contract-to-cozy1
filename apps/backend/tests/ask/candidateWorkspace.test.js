@@ -296,3 +296,28 @@ test('removePromotedRecord deletes only the owner\'s own PROMOTED candidate, ent
     await assert.rejects(candidatePropertyService.removePromotedRecord('other', 'c1'), (e) => e.code === 'CANDIDATE_NOT_FOUND');
   } finally { prisma.candidateProperty.deleteMany = orig; for (const [model, fn, prev] of saved) prisma[model][fn] = prev; }
 });
+
+// ---- what a saved scenario would cost (Home Buyer review, step 2) ----
+test('a scenario replaces only the numbers it names, and its totals come from the same rules as the home', async (t) => {
+  const { withScenario, scenarioCost } = require('../../src/services/ask/buyer/candidateComparison.ts');
+  const home = { id: 'h', label: 'Maple', listPriceCents: 40000000, downPaymentPercent: 20, closingCostPercent: 3, mortgageRatePercent: 6, mortgageTermMonths: 360, annualPropertyTaxCents: 600000, annualInsuranceCents: 180000 };
+  assert.deepEqual(withScenario(home, { offerPriceUsd: 380000, downPaymentPercent: 500, interestRatePercent: 'low', other: 1 }), { ...home, listPriceCents: 38000000 });
+  const cost = scenarioCost(withScenario(home, { offerPriceUsd: 380000 }));
+  assert.equal(cost.cashToCloseCents, 38000000 * 0.23);
+  assert.ok(cost.monthlyCents < scenarioCost(home).monthlyCents);
+  const unknown = scenarioCost(withScenario({ id: 'x', label: 'X' }, { offerPriceUsd: 380000 }));
+  assert.equal(unknown.cashToCloseCents, null);
+  assert.ok(unknown.missing.includes('downPaymentPercent'));
+
+  const { listAskCandidateScenarios } = require('../../src/controllers/askCandidates.controller.ts');
+  const original = { list: candidatePropertyService.listScenarios, get: candidatePropertyService.get };
+  t.after(() => { candidatePropertyService.listScenarios = original.list; candidatePropertyService.get = original.get; });
+  candidatePropertyService.listScenarios = async () => [{ id: 's', label: 'Lower offer', inputs: { offerPriceUsd: 380000 } }];
+  candidatePropertyService.get = async (userId) => (userId === 'u' ? home : null);
+  let sent; const res = { json: (body) => { sent = body; } };
+  await listAskCandidateScenarios({ user: { userId: 'u' }, params: { candidateId: 'h' } }, res, (error) => { throw error; });
+  assert.equal(sent.data.scenarios[0].label, 'Lower offer');
+  assert.deepEqual(sent.data.scenarios[0].cost, cost);
+  let failed; await listAskCandidateScenarios({ user: { userId: 'other' }, params: { candidateId: 'h' } }, res, (error) => { failed = error; });
+  assert.equal(failed.statusCode ?? failed.status, 404);
+});

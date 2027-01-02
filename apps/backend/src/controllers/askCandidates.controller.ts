@@ -6,7 +6,7 @@ import { APIError } from '../middleware/error.middleware';
 import { candidatePropertyService, type CandidateFindingInput, type CandidateInput, type CandidatePatch, type CandidateScenarioInput } from '../services/ask/buyer/candidateProperty.service';
 import { candidatePromotionService } from '../services/ask/buyer/candidatePromotion.service';
 import { candidateComparisonStateService } from '../services/ask/buyer/candidateComparisonState.service';
-import { buyerCostBreakdown, compareCandidates, COMPARISON_DIMENSIONS, type CandidateFacts } from '../services/ask/buyer/candidateComparison';
+import { buyerCostBreakdown, compareCandidates, COMPARISON_DIMENSIONS, scenarioCost, withScenario, type CandidateFacts } from '../services/ask/buyer/candidateComparison';
 
 const need = (req: AuthRequest): string => { if (!req.user) throw new APIError('Authentication required.', 401, 'AUTH_REQUIRED'); return req.user.userId; };
 const body = (req: AuthRequest): Record<string, unknown> => (req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {});
@@ -100,7 +100,17 @@ export async function clearAskCandidateComparison(req: AuthRequest, res: Respons
   try { await candidateComparisonStateService.clear(need(req)); return res.json({ success: true, data: { comparison: null } }); } catch (error) { return next(error); }
 }
 
-export async function listAskCandidateScenarios(req: AuthRequest, res: Response, next: NextFunction) { try { return res.json({ success: true, data: { scenarios: await candidatePropertyService.listScenarios(need(req), req.params.candidateId) } }); } catch (error) { return next(error); } }
+/** Each saved scenario with what it would cost, and the same for the home as entered (`asEntered`), worked out from the buyer's own numbers. */
+export async function listAskCandidateScenarios(req: AuthRequest, res: Response, next: NextFunction) {
+  try {
+    const userId = need(req);
+    const scenarios = await candidatePropertyService.listScenarios(userId, req.params.candidateId);
+    const row = await candidatePropertyService.get(userId, req.params.candidateId);
+    if (!row) throw new APIError('That home was not found.', 404, 'CANDIDATE_NOT_FOUND');
+    const facts = toFacts(row as unknown as Record<string, unknown>);
+    return res.json({ success: true, data: { scenarios: scenarios.map((scenario) => ({ ...scenario, cost: scenarioCost(withScenario(facts, scenario.inputs)) })), asEntered: scenarioCost(facts) } });
+  } catch (error) { return next(error); }
+}
 export async function createAskCandidateScenario(req: AuthRequest, res: Response, next: NextFunction) { try { return res.status(201).json({ success: true, data: await candidatePropertyService.createScenario(need(req), req.params.candidateId, body(req) as CandidateScenarioInput) }); } catch (error) { return next(error); } }
 export async function updateAskCandidateScenario(req: AuthRequest, res: Response, next: NextFunction) { try { return res.json({ success: true, data: await candidatePropertyService.updateScenario(need(req), req.params.candidateId, req.params.scenarioId, body(req) as unknown as CandidateScenarioInput) }); } catch (error) { return next(error); } }
 export async function deleteAskCandidateScenario(req: AuthRequest, res: Response, next: NextFunction) { try { await candidatePropertyService.removeScenario(need(req), req.params.candidateId, req.params.scenarioId); return res.json({ success: true, data: { deleted: true } }); } catch (error) { return next(error); } }

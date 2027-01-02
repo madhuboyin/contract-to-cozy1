@@ -44,8 +44,10 @@ import {
   RecommendationChangeBlock, WhyNowBlock,
 } from './Wave2D';
 import { InsurerQuestions, isInsurerQuestions } from './InsurerQuestions';
+import { FindingDetail, findingAllows, PurchaseTaskDetail, useFinding, usePurchaseTask } from '../PurchaseRecord';
+import { TaskFocusContext } from '../taskFollowUp';
 import { FOCUSED_ACTION_ID, FOLDED, homeFacts, isIllustration, isNews, recordsBehind, tableShape } from '../answerLayout';
-import { displayTitle, isFacts, listed, point, sentences, splitChips, splitGroups, titleUnder, wholeFacts, wholeSentences, withoutLead, type Point } from '../rowText';
+import { displayTitle, isFacts, listed, listSearch, point, sentences, splitChips, splitGroups, titleUnder, wholeFacts, wholeSentences, withoutLead, type Point } from '../rowText';
 import {
   actionSupport, itemActionSupport, type ActionSupport, type AskAction, type AskRequest, type GroupedListItem,
   type SupportedBlock, type UnsupportedReason,
@@ -320,6 +322,9 @@ const itemIcon = (item: GroupedListItem): IconName => item.meta.some(m => /^Join
 /** Confirm/edit/dismiss row controls are not offered as buttons here: the confirmation card owns those steps. */
 const offered = (item: GroupedListItem) => (item.actions ?? []).filter(a => a.interactionType !== 'CONFIRM' && a.interactionType !== 'EDIT_PROPOSAL');
 
+/** Rows that are an inspection finding: in the inspection's own list, and while buying. */
+const FINDINGS = new Set(['INSPECTION_FINDING', 'BUYER_INSPECTION_FINDING']);
+
 /** Everything about one row and what can be done with it. */
 function ItemSheet({ sheet, ...rest }: Omit<ItemSheetProps, 'sheet'> & { sheet: ReturnType<typeof useSheet> }) {
   return <Sheet sheet={sheet} label={displayTitle(rest.item.title)}><ItemSheetBody sheet={sheet} {...rest} /></Sheet>;
@@ -367,7 +372,17 @@ function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, chi
   const card = state?.kind === 'loaded' ? state.card : null;
   const said = card ? cardMessages(card) : null;
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
-  const own = offered(item).filter(a => !said?.has(a.message));
+  // A purchase task and an inspection finding are read from this home's own records; of another home, the row says all there is.
+  const here = home && (!props.propertyId || home === props.propertyId) ? home : null;
+  const task = usePurchaseTask(here, item.entityType === 'BUYER_TASK' ? item.id : null);
+  const finding = useFinding(here, FINDINGS.has(item.entityType ?? '') ? item : null);
+  const live = finding?.kind === 'loaded' ? finding.value.finding : null;
+  const focus = useContext(TaskFocusContext);
+  useEffect(() => {
+    if (here && item.entityType === 'BUYER_TASK') focus?.({ home: here, executionId: props.executionId, taskId: item.id, title: item.title });
+  }, [focus, here, item.entityType, item.id, item.title, props.executionId]);
+  // The task's own sheet has its buttons; a finding offers only what it still allows.
+  const own = task ? [] : offered(item).filter(a => !said?.has(a.message) && finding?.kind !== 'gone' && (!live || findingAllows(a.id, live)));
   // A task someone may change can also have its reminders put off.
   const change = item.entityType === 'MAINTENANCE_TASK' ? own.find(a => a.operationId === 'MAINTENANCE_TASK_UPDATE') : undefined;
   const at = own.findIndex(a => a === change) + 1;
@@ -408,15 +423,18 @@ function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, chi
         {item.entityType === 'INVENTORY_ROOM' ? <View style={styles.sheetArt}><RoomArt name={item.title} kind={item.meta?.[0]} height={60} width={76} /></View> : <IconTile name={icon ?? itemIcon(item)} size={54} />}
         <Text accessibilityRole="header" style={[styles.sheetTitle, item.title.length > 70 && styles.sheetTitleLong, { color: theme.text }]}>{displayTitle(item.title)}</Text>
       </View>
-      {item.description && !(card && /^Missing: /.test(item.description)) ? <Prose text={brandCopy(item.description)} color={theme.text} theme={theme} /> : null}
+      {item.description && !(card && /^Missing: /.test(item.description)) && !(task?.kind === 'loaded' && task.value.description) && !live ? <Prose text={brandCopy(item.description)} color={theme.text} theme={theme} /> : null}
       {state ? <View style={styles.tight}>
         {card?.about.length ? <Text style={[styles.small, { color: theme.muted }]}>{card.about.join(' · ')}</Text> : null}
         {state?.kind === 'loading' ? null : <Details item={item} near={card ? [...(near ?? []), ...rowDetails(item, near).filter(line => saidByCard(card, line))] : near} />}
-      </View> : children ? null : <Details item={item} near={near} />}
+      </View> : children || task?.kind === 'loaded' || live ? null : <Details item={item} near={near} />}
       {state?.kind === 'absent' && !actions.length ? <Text style={[styles.body, { color: theme.text }]}>There’s nothing more to show for this item yet.</Text> : null}
       {forCover ? buttons : null}
       {state && home ? <ItemCard state={state} propertyId={home} busy={props.busy} coverFirst={forCover} hideMissing={hideMissing} onAsk={ask => sheet.close(() => props.onAsk(askOf(ask, props.executionId)))} /> : null}
       {children}
+      {task && here ? <PurchaseTaskDetail state={task} home={here} item={item} disabled={!!props.busy || props.pendingUnsupported}
+        ask={(message, operationId) => sheet.close(() => props.onAsk({ message, launchContext: { surface: 'MOBILE_ASK', sourceExecutionId: props.executionId, operationId, entityType: 'BUYER_TASK', entityId: item.id } }))} /> : null}
+      {finding ? <FindingDetail state={finding} /> : null}
       {home && item.entityType === 'MAINTENANCE_TASK' && (!props.propertyId || home === props.propertyId) ? (
         <TaskItem key={home + ':' + item.id} home={home} taskId={item.id} before={run => sheet.close(run)} {...props} />
       ) : null}
@@ -428,7 +446,7 @@ function ItemSheetBody({ item, sheet, near, icon, hideMissing, afterButtons, chi
   );
 }
 
-const brandCopy = (text: string) => text.replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
+const brandCopy = (text: string) => text.replace(/ ?Review handoff in Purchase tools\./, ' Anything left moves to your home tasks after day 90.').replace(/\bAsk (will|compares|found)\b/g, 'Cozy $1').replace(/\b(?:Service Price Radar|Project Tracker|HOA Compliance)\b/g, 'Cozy');
 
 /** About two lines of a row, at the usual text size. */
 const CUT = 70;
@@ -487,17 +505,20 @@ function ListRow({ item, document, first, lone, near = [], shared = [], summaryA
   const picture = document ? documentIcon(near[0]) : itemIcon(item);
   const context = { executionId: props.executionId, hasUnsupportedPending: props.pendingUnsupported };
   const actions = offered(item);
+  const ours = useUploadHome();
+  // Its own record opens, whoever reads it.
+  const record = !!ours && (!props.propertyId || ours === props.propertyId) && (item.entityType === 'BUYER_TASK' || (FINDINGS.has(item.entityType ?? '') && !!item.parentId));
   const title = item.entityType === 'HOME_UPGRADE_SCENARIO' ? titleUnder(displayTitle(item.title), near[0]) : displayTitle(item.title);
   // A row is read; what can be done with it is in its sheet. The same buttons on every row would bury the list.
-  const inline = lone && actions.length === 1 && !doc && !summaryActions?.includes(actions[0].label.trim().toLowerCase());
+  const inline = lone && actions.length === 1 && !doc && !record && !summaryActions?.includes(actions[0].label.trim().toLowerCase());
   const all = rowDetails(item, near);
   const long = Math.max(item.title.length, item.description?.length ?? 0, all.join(' · ').length) > LONG;
-  const only = actions.length === 1 && !inline && !doc && goesStraight(actions[0]) ? itemActionSupport(actions[0], item, context) : null;
+  const only = actions.length === 1 && !inline && !doc && !record && goesStraight(actions[0]) ? itemActionSupport(actions[0], item, context) : null;
   const direct = only?.kind === 'ask' ? only.request : null;
   // An item of the home always opens: its card is there even for someone who can change nothing.
-  const card = !!useUploadHome() && (item.entityType === 'INVENTORY_ITEM' || item.entityType === 'MAINTENANCE_TASK');
+  const card = !!ours && (item.entityType === 'INVENTORY_ITEM' || item.entityType === 'MAINTENANCE_TASK');
   // A forecast row opens every time: some opening and some not, by the length of their words, read as broken.
-  const opens = !!doc || card || item.entityType === 'MAINTENANCE_FORECAST' || (!inline && (actions.length > 0 || long));
+  const opens = !!doc || card || record || item.entityType === 'MAINTENANCE_FORECAST' || (!inline && (actions.length > 0 || long));
   const around = opens && !direct ? [...near, ...shared] : near;
   const details = rowDetails(item, around);
   const tall = !!item.description || details.length > 2 || title.length > 48;
@@ -825,7 +846,7 @@ const chosen = (filter: { id: string; message: string; active: boolean }, all: A
   if (!refining) return filter.active;
   if (filter.message === refining) return true;
   // "category-hvac" and "status-all" are separate choices; plain ids ("overdue", "urgent") are all one.
-  const group = (id: string) => { const kind = id.split('-')[0]; return kind === 'order' || all.some(f => f.id === kind + '-all') ? kind : ''; };
+  const group = (id: string) => { const kind = id.split('-')[0]; return kind === 'order' || kind === 'urgency' || all.some(f => f.id === kind + '-all') ? kind : ''; };
   const next = all.find(f => f.message === refining);
   return filter.active && !!next && next.id !== 'clear-all' && group(next.id) !== group(filter.id);
 };
@@ -869,6 +890,21 @@ const documentBlock = (block: Block<'GROUPED_LIST'>): Block<'GROUPED_LIST'> => (
   sections: block.sections.map(s => ({ ...s, items: s.items.map(item => ({ ...item, title: /^Scan \d{4}-\d{2}-\d{2}\b/.test(item.title) ? formatIsoDate(item.title) : item.title, status: null, meta: [...new Set([...item.meta, item.status === 'NEEDS_REVIEW' ? 'needs review' : ''])].flatMap(m => (m && documentWords(m)) || []) })) })),
 });
 
+/** Searches everything in a list, not only the page of it that is here. */
+function ListSearch({ title, applied, disabled, ask }: { title: string; applied: string; disabled: boolean; ask(text: string): void }) {
+  const theme = useTheme();
+  const [text, setText] = useState(applied);
+  const term = text.trim().replace(/\s*·\s*/g, ' ').slice(0, 100);
+  return (
+    <View style={styles.find}>
+      <TextInput accessibilityLabel={`Search all of ${title}`} value={text} onChangeText={setText} onSubmitEditing={() => { if (!disabled && term !== applied) ask(term); }} placeholder="Search every deadline by name" placeholderTextColor={theme.muted}
+        autoCorrect={false} returnKeyType="search" maxLength={100} style={[styles.findInput, { color: theme.text, borderColor: theme.control, backgroundColor: theme.surface }]} />
+      {term !== applied && term ? <View style={styles.inset}><Btn theme={theme} label={`Search for “${term}”`} disabled={disabled} onPress={() => ask(term)} /></View> : null}
+      {applied ? <View style={styles.inset}><Btn theme={theme} kind="quiet" label={`Clear search for “${applied}”`} disabled={disabled} onPress={() => ask('')} /></View> : null}
+    </View>
+  );
+}
+
 function GenericGroupedList({ block: given, said, summaryActions, ...props }: { block: Block<'GROUPED_LIST'>; said?: string[]; summaryActions?: string[] } & BlockProps) {
   const [strip, show] = useActiveInView();
   const groupStrip = useChosenInView();
@@ -891,7 +927,12 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   const rawDateFilter = !!rawAbout && /^Date filter:.*in [A-Z][a-z]+\/[A-Za-z_ ]+\.?$/i.test(rawAbout.trim());
   const internalHint = !!rawAbout && /^Each choice asks a focused follow-up\b/i.test(rawAbout.trim());
   const about = rawAbout && !dupChoose && !rawDateFilter && !internalHint ? brandCopy(rawAbout) : null;
-  const { narrow, order } = splitChips(block.filters ?? []);
+  const split = splitChips(block.filters ?? []);
+  const { order } = split;
+  // Turning the page is done at the end of what was read, not among the filters.
+  const pages = split.narrow.filter(f => /^page-\d+$/.test(f.id));
+  const narrow = split.narrow.filter(f => !pages.includes(f));
+  const search = listSearch(narrow);
   const { strip: chips, menus } = splitGroups(narrow);
   const off = !!props.busy || props.pendingUnsupported;
   const refine = (message: string) => {
@@ -909,7 +950,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
   const [group, setGroup] = useState<string | null>(null);
   const visible = later.length ? later : groups.some(s => s.id === group) ? groups.filter(s => s.id === group) : view === 'all' ? (filled.length ? filled : block.sections) : block.sections.filter(s => s.id === view);
   const held = visible.reduce((n, s) => n + s.items.length, 0);
-  const findable = !rooms && !later.length && held >= (fileList ? 1 : FIND_FROM);
+  const findable = !search && !rooms && !later.length && held >= (fileList ? 1 : FIND_FROM);
   const [query, setQuery] = useState('');
   const term = query.replace(/["“”]/g, '').trim().slice(0, 80);
   const words = findable ? plain(term).split(/\s+/).filter(Boolean) : [];
@@ -974,6 +1015,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
           </Text>
         )}
       </View>
+      {search ? <ListSearch key={search.applied} title={block.title} applied={search.applied} disabled={off} ask={text => refine(search.base + (text ? ` · search ${text}` : ''))} /> : null}
       {findable ? (
         <View style={styles.find}>
           <TextInput accessibilityLabel={`Search ${block.title}`} value={query} onChangeText={setQuery} placeholder={fileList ? 'Search by name, type or file name' : 'Search this list'} placeholderTextColor={theme.muted} autoCorrect={false} returnKeyType="search" clearButtonMode="while-editing"
@@ -1038,6 +1080,7 @@ function GenericGroupedList({ block: given, said, summaryActions, ...props }: { 
           </View>
         );
       })}
+      {pages.length ? <View style={styles.rowActions}>{pages.map(p => <Btn key={p.id} theme={theme} label={p.label === 'Previous' ? 'Previous page' : 'Next page'} disabled={off} onPress={() => refine(p.message)} />)}</View> : null}
       {clear ? <Btn theme={theme} wide label="Clear filters" disabled={off} onPress={() => refine(clear.message)} /> : null}
       <Actions actions={block.actions} {...props} />
       </View>

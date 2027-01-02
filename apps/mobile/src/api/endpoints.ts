@@ -1,4 +1,4 @@
-import type { ConsideredHome, HomeBody } from '../ask/buyerHomes';
+import type { Comparison, ConsideredHome, HomeBody, HomeCost, MoveReview, Scenario, ScenarioBody } from '../ask/buyerHomes';
 import type { Http } from './http';
 import type { UploadForm } from './multipart';
 import type { AddressSuggestion, FoundAddress, EmailNotificationSettings, LoginResult, NewPropertyInput, Property, SessionUser } from './types';
@@ -75,7 +75,20 @@ export interface ItemCardEvent { id: string; title: string; date: string; repair
 /** GET /api/home-buyer-tasks/properties/:propertyId/closing-home (BuyerClosingHomeResponseSchema), as far as the app reads it. */
 export interface PurchaseHome {
   overview: { journey: { status: string; stage: string; targetCloseDate: string | null; progress: { completed: number; total: number; percent: number } }; nextAction: { title: string } | null } | null;
-  recentOwner: { journey: { stage: string; progress: { resolved: number; total: number; percent: number } } } | null;
+  recentOwner: { journey: { stage: string; ownershipStartedAt?: string; daysSinceOwnershipStart?: number; progress: { resolved: number; total: number; percent: number } }; evidence?: { openMaterialFindingCount: number } } | null;
+}
+
+/** GET /api/home-buyer-tasks/properties/:propertyId/tasks/:taskId, as far as the app reads it. Free text and amounts are null for anyone but the owner. */
+export interface PurchaseTask {
+  id: string; title: string; status: string; phase: string | null; applicability: string; editable?: boolean; blocking: boolean; dueAt: string | null;
+  description: string | null; statusReason: string | null; whyMatters?: string | null; completionCriteria?: string | null; notes: string | null; estimatedCostCents: number | null;
+  assignedToUserId: string | null; assignedTo?: { firstName: string | null; lastName: string | null } | null;
+}
+export interface HouseholdPerson { userId: string; displayName?: string | null; user: { firstName: string | null; lastName: string | null; email: string } }
+/** GET /api/properties/:propertyId/inspection-hub/reports/:reportId/findings, as far as the app reads it. */
+export interface InspectionFindingRecord {
+  id: string; homeSystem: string; location?: string | null; severity: string; conditionRating?: string | null; status: string; workDisposition: string;
+  inspectorDescription?: string | null; inspectorRecommendation?: string | null; aiInterpretation?: string | null; estimatedCostCentsLow?: number | null; estimatedCostCentsHigh?: number | null;
 }
 
 /** GET /api/properties/:propertyId/home-week (homeWeek.service). `unread` names what could not be checked. */
@@ -214,6 +227,21 @@ export function createEndpoints(http: Http) {
     ask: {
       /** The homes someone might buy (askCandidates.controller): their own list, tied to no home record. */
       consideredHomes: async (signal?: AbortSignal) => (await get<{ candidates: ConsideredHome[] }>('/api/ask/candidates', signal)).candidates,
+      /** The ones already moved to the person's homes. */
+      movedHomes: async (signal?: AbortSignal) => (await get<{ candidates: ConsideredHome[] }>('/api/ask/candidates?status=PROMOTED', signal)).candidates,
+      removeConsideredHome: async (id: string, moved = false) => { await http.request(`/api/ask/candidates/${enc(id)}${moved ? '/promoted-record' : ''}`, { method: 'DELETE' }); },
+      /** What can be compared, and what was chosen (null: all of them, the usual things). */
+      comparison: async (signal?: AbortSignal) => {
+        const [saved, list] = await Promise.all([get<{ comparison: Comparison | null }>('/api/ask/candidates/comparison', signal), get<{ dimensions?: Array<{ key: string; label: string }> }>('/api/ask/candidates', signal)]);
+        return { saved: saved.comparison, dimensions: list.dimensions ?? [] };
+      },
+      saveComparison: async (body: Comparison | null) => { await http.request('/api/ask/candidates/comparison', body ? { method: 'PUT', body } : { method: 'DELETE' }); },
+      scenarios: (homeId: string, signal?: AbortSignal) => get<{ scenarios: Scenario[]; asEntered?: HomeCost }>(`/api/ask/candidates/${enc(homeId)}/scenarios`, signal),
+      saveScenario: async (homeId: string, id: string | null, body: ScenarioBody) => { await http.request(`/api/ask/candidates/${enc(homeId)}/scenarios${id ? '/' + enc(id) : ''}`, { method: id ? 'PUT' : 'POST', body }); },
+      removeScenario: async (homeId: string, id: string) => { await http.request(`/api/ask/candidates/${enc(homeId)}/scenarios/${enc(id)}`, { method: 'DELETE' }); },
+      reviewMove: (homeId: string, signal?: AbortSignal) => get<MoveReview>(`/api/ask/candidates/${enc(homeId)}/promotion`, signal),
+      moveHome: async (homeId: string, body: { token: string; linkToExistingHome: boolean; targetCloseDate: string | null }) =>
+        (await http.request<{ propertyId: string }>(`/api/ask/candidates/${enc(homeId)}/promotion`, { method: 'POST', body })).data,
       addConsideredHome: async (body: HomeBody) => (await http.request<ConsideredHome>('/api/ask/candidates', { method: 'POST', body })).data,
       changeConsideredHome: async (id: string, body: HomeBody) => (await http.request<ConsideredHome>(`/api/ask/candidates/${enc(id)}`, { method: 'PATCH', body })).data,
       /** Marks it read and says what it is about now, after checking current access. */
@@ -240,6 +268,22 @@ export function createEndpoints(http: Http) {
         get<RoomContents>(`/api/properties/${enc(propertyId)}/inventory/rooms/${enc(roomId)}/insights`, signal),
       /** The purchase this home is in, or its first 90 days (web getBuyerClosingHome). Reads only. */
       purchase: (propertyId: string, signal?: AbortSignal) => get<PurchaseHome>(`/api/home-buyer-tasks/properties/${enc(propertyId)}/closing-home`, signal),
+      purchaseTask: async (propertyId: string, taskId: string, signal: AbortSignal) => {
+        const task = await get<PurchaseTask>(`/api/home-buyer-tasks/properties/${enc(propertyId)}/tasks/${enc(taskId)}`, signal);
+        if (task?.id !== taskId) throw new Error('Not the task that was asked for');
+        return task;
+      },
+      householdPeople: async (propertyId: string, signal: AbortSignal) =>
+        (await get<{ members: HouseholdPerson[] }>(`/api/properties/${enc(propertyId)}/household/members`, signal)).members,
+      /** What an inspector wrote is the owner's alone (owner policy 2026-11-13), so it is asked for only by the owner. */
+      inspectionFinding: async (propertyId: string, reportId: string, findingId: string, signal: AbortSignal): Promise<{ finding: InspectionFindingRecord | null } | null> => {
+        const home = `/api/properties/${enc(propertyId)}`;
+        const { member } = await get<{ member: { role: string } | null }>(`${home}/household/members/me`, signal);
+        if (member?.role !== 'OWNER') return { finding: null };
+        const { findings } = await get<{ findings: InspectionFindingRecord[] }>(`${home}/inspection-hub/reports/${enc(reportId)}/findings`, signal);
+        const finding = findings.find(f => f.id === findingId);
+        return finding ? { finding } : null;
+      },
       homeWeek: (propertyId: string, signal?: AbortSignal) => get<HomeWeek>(`/api/properties/${enc(propertyId)}/home-week`, signal),
       /** Says a recorded event is right (web reviewHomeTimelineEvent). Sending it twice leaves the same result. */
       confirmEvent: async (propertyId: string, eventId: string) => {

@@ -35,6 +35,7 @@ import { useRecoveryNotices } from '../../src/state/useRecoveryNotices';
 import { HEADING, TOUCH, useTheme } from '../../src/ui/theme';
 import { useVoiceInput } from '../../src/voice/useVoiceInput';
 import type { AskRequest } from '../../src/ask/decode';
+import { TaskFocusContext, taskFollowUp, type TaskFocus } from '../../src/ask/taskFollowUp';
 
 /** The single Ask surface: no tabs, no WebView, no links out to desktop pages. */
 export default function Ask() {
@@ -55,9 +56,17 @@ export default function Ask() {
   useFocusEffect(useCallback(() => stopListening, [stopListening]));
   // Every question from this screen: none is sent, or kept to be sent later, without a connection.
   const quick = useQuickAction(conversation.runQuick);
+  // The purchase task last opened, for as long as this home and conversation are the ones on screen.
+  const [focused, setFocus] = useState<(TaskFocus & { session: string }) | null>(null);
+  const { sessionId } = conversation;
+  const focusOn = useCallback((next: TaskFocus) => setFocus({ ...next, session: sessionId }), [sessionId]);
+  const focus = focused && focused.home === homes.selected?.id && focused.session === sessionId ? focused : null;
   const send = async (request: string | AskRequest, plain?: boolean) => {
     voice.cancel();
     if (!online || (!plain && typeof request !== 'string' && quick.start(request))) return false;
+    // Moving on to something else leaves the task that was open.
+    const about = typeof request === 'string' ? undefined : request.launchContext;
+    if (focus && (about?.entityId !== focus.taskId || about.operationId === 'BUYER_TASK_COMPLETE')) setFocus(null);
     return conversation.send(request);
   };
   const [drawer, setDrawer] = useState(false);
@@ -105,6 +114,7 @@ export default function Ask() {
         <View style={[styles.fill, styles.clip]}>
         <View style={styles.fill}>
           <UploadHomeContext.Provider value={home?.id ?? null}>
+          <TaskFocusContext.Provider value={focusOn}>
           <QuickMarks.Provider value={quick.marks}>
           <ReadInPlaceContext.Provider value={conversation.readInPlace}>
           <IntakeContext.Provider value={home ? kind => setIntake(kind ?? null) : null}>
@@ -135,6 +145,7 @@ export default function Ask() {
           </IntakeContext.Provider>
           </ReadInPlaceContext.Provider>
           </QuickMarks.Provider>
+          </TaskFocusContext.Provider>
           </UploadHomeContext.Provider>
         </View>
         <View pointerEvents="box-none" style={[styles.top, { paddingTop: insets.top + 4 }]} onLayout={e => cover('top', e.nativeEvent.layout.height)}>
@@ -180,7 +191,9 @@ export default function Ask() {
           onDraft={text => { voice.cancel(); conversation.setDraft(text); }}
           voice={voice}
           disabled={!online}
-          onSend={() => void send(conversation.draft)}
+          onSend={() => void send(taskFollowUp(conversation.draft, focus) ?? conversation.draft)}
+          about={focus?.title}
+          onAboutClosed={() => setFocus(null)}
           onAttach={home ? file => void conversation.attach(file) : undefined}
           placeholder={home ? undefined : 'Ask about buying a home'}
           onAddToHome={home ? () => setIntake(null) : undefined}
@@ -215,7 +228,8 @@ export default function Ask() {
         onEdit={recordId => void send({ message: 'Edit the details of this home record.', launchContext: { surface: 'MOBILE_ASK', operationId: 'HOME_RECORD_STATE_COMMAND', entityType: 'PROPERTY_RECORD', entityId: recordId } })}
       />
       <WalkSheet open={walkIn !== undefined} propertyId={home.id} startIn={walkIn ?? null} walk={labels.walk} state={labels.state} onClose={() => setWalkIn(undefined)} onAsk={question => void send(question)} /></> : null}
-      <ConsideredHomes key={accountId} open={considered} accountId={accountId} online={online} onClose={() => setConsidered(false)} onAsk={question => void send(question)} />
+      <ConsideredHomes key={accountId} open={considered} accountId={accountId} online={online} onClose={() => setConsidered(false)} onAsk={question => void send(question)}
+        onOpenHome={id => void homes.refresh().then(list => { const own = list?.find(h => h.id === id); return own ? homes.select(own) : router.push('/homes'); })} />
       <SessionDrawer
         visible={drawer}
         propertyId={home?.id ?? null}

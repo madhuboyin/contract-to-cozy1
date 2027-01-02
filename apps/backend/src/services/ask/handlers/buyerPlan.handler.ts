@@ -1359,7 +1359,7 @@ async function buyerNegotiationReadinessResult(userId: string, propertyId: strin
   const findings = await prisma.inspectionFinding.findMany({
     where: { propertyId, buyerDisposition: 'PRE_CLOSE_NEGOTIATION' },
     select: {
-      id: true, homeSystem: true, severity: true,
+      id: true, reportId: true, homeSystem: true, severity: true,
       // The inspector's free-form description is owner-only and is not even selected for anyone else.
       ...(isOwner ? { inspectorDescription: true } : {}),
       negotiationCaseLinks: { select: { id: true, sellerResponse: true, outcome: true } },
@@ -1383,7 +1383,7 @@ async function buyerNegotiationReadinessResult(userId: string, propertyId: strin
         id: finding.id, title: finding.homeSystem, description: isOwner ? ((finding as { inspectorDescription?: string | null }).inspectorDescription?.slice(0, 140) ?? null) : null,
         meta: [finding.severity], status: finding.negotiationCaseLinks[0]?.sellerResponse ?? 'PENDING', href: null,
         // A contributor or owner can start negotiating a finding, then record what the seller said and the result.
-        entityType: BUYER_FINDING_ENTITY_TYPE,
+        entityType: BUYER_FINDING_ENTITY_TYPE, parentId: finding.reportId,
         actions: canChange ? [finding.negotiationCaseLinks.length
           ? { id: BUYER_NEGOTIATION_ACTION_IDS.OUTCOME, label: 'Record the seller response', message: BUYER_NEGOTIATION_MESSAGES.OUTCOME, operationId: 'NEGOTIATION_SHIELD_BUYER_COMMAND', interactionType: 'MUTATE_RECORD' as const, style: 'PRIMARY' as const }
           : { id: BUYER_NEGOTIATION_ACTION_IDS.START, label: 'Start negotiating', message: BUYER_NEGOTIATION_MESSAGES.START, operationId: 'NEGOTIATION_SHIELD_BUYER_COMMAND', interactionType: 'MUTATE_RECORD' as const, style: 'PRIMARY' as const }] : [],
@@ -1481,7 +1481,7 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
   const findings = await prisma.inspectionFinding.findMany({
     where: { propertyId, status: { in: ['OPEN', 'ACCEPTED_AS_IS'] }, report: { status: 'CONFIRMED' } },
     orderBy: { id: 'asc' },
-    select: { id: true, homeSystem: true, subsystem: true, location: access.role === HouseholdRole.OWNER, severity: true, buyerDisposition: true, buyerDispositionAt: true, ...(access.role === HouseholdRole.OWNER ? { inspectorDescription: true } : {}) },
+    select: { id: true, reportId: true, homeSystem: true, subsystem: true, location: access.role === HouseholdRole.OWNER, severity: true, buyerDisposition: true, buyerDispositionAt: true, ...(access.role === HouseholdRole.OWNER ? { inspectorDescription: true } : {}) },
   });
   if (!findings.length) {
     return {
@@ -1509,7 +1509,7 @@ async function buyerFindingDispositionResult(userId: string, propertyId: string,
         description: matched ? 'Say negotiation, post-close, verified fact, or dismissed.' : 'Name the finding and the decision: negotiation, post-close, verified fact, or dismissed.',
         sections: [{ id: 'findings', title: 'Open findings', count: findings.length, items: page.rows(findings).map((finding) => ({
           id: finding.id, title: [finding.homeSystem, finding.subsystem].filter(Boolean).join(' '), description: access.role === HouseholdRole.OWNER ? ((finding as { inspectorDescription?: string | null }).inspectorDescription?.slice(0, 140) ?? null) : null,
-          meta: [finding.severity, ...(finding.location && access.role === HouseholdRole.OWNER ? [finding.location] : [])], status: finding.buyerDisposition, href: null, entityType: BUYER_FINDING_ENTITY_TYPE,
+          meta: [finding.severity, ...(finding.location && access.role === HouseholdRole.OWNER ? [finding.location] : [])], status: finding.buyerDisposition, href: null, entityType: BUYER_FINDING_ENTITY_TYPE, parentId: finding.reportId,
           actions: ['Negotiation', 'Post-close', 'Verified fact', 'Dismiss'].map((label, index) => ({
             id: 'buyer-classify-' + index, label: disposition && buyerFindingDispositionFromMessage(label) === disposition ? 'Review ' + label : label, message: 'Classify this inspection finding for ' + label,
             operationId: 'BUYER_FINDING_DISPOSITION' as const, interactionType: 'MUTATE_RECORD' as const, style: 'SECONDARY' as const,

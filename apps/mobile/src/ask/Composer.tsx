@@ -34,6 +34,9 @@ interface Props {
   disabled?: boolean;
   attached: Array<{ id: string; name: string }>;
   onDetach(id: string): void;
+  /** The purchase task just opened: a question about "it" is about this one. */
+  about?: string | null;
+  onAboutClosed?(): void;
   uploadError: string | null;
   onCloseUploadError?(): void;
   /** Set while the last upload's outcome is not known. No other file can be attached until it is settled. */
@@ -47,7 +50,7 @@ interface Props {
   voice?: { listening: boolean; problem: { message: string; settings?: boolean } | null; start(): Promise<void>; stop(): void };
 }
 
-export function Composer({ draft, onDraft, onSend, onAttach, placeholder = 'Ask about your home', homeName, onAddToHome, onConsidered, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
+export function Composer({ about, onAboutClosed, draft, onDraft, onSend, onAttach, placeholder = 'Ask about your home', homeName, onAddToHome, onConsidered, onScanLabels, labelsWaiting = 0, onDetach, uploading, disabled, attached, uploadError, onCloseUploadError, uploadState = null, uploadHeld = false, onCheckUpload, onRetryUpload, voice }: Props) {
   const theme = useTheme();
   const sheet = useSheet();
   const [picked, setPicked] = useState<(Picked & { source: PickSource }) | null>(null);
@@ -70,6 +73,16 @@ export function Composer({ draft, onDraft, onSend, onAttach, placeholder = 'Ask 
 
   return (
     <View style={styles.wrap}>
+      {about ? (
+        <View style={styles.chips} accessibilityLiveRegion="polite">
+          <View style={[styles.chip, { backgroundColor: theme.tint }]}>
+            <Text numberOfLines={1} style={[styles.chipText, { color: theme.text }]}>About: {about}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Stop asking about ${about}`} hitSlop={8} onPress={onAboutClosed} style={styles.chipRemove}>
+              <Icon name="close" size={16} />
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
       {attached.length ? (
         <View style={styles.chips} accessibilityLiveRegion="polite">
           <Text style={[styles.small, { color: theme.muted }]}>Used for this conversation:</Text>

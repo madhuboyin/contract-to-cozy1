@@ -40,13 +40,17 @@ const MOVE = tool('move', 'Moving tasks', 'How is my move progressing?', 'BUYER_
 const COSTS = tool('costs', 'First 90 days’ costs', 'What could cost me money in the first 90 days?', 'BUYER_COST_READINESS', 'money');
 const LEFT = tool('left', 'What’s left to do', 'Show my remaining purchase tasks', 'BUYER_PLAN_STATUS', 'check', ['first steps']);
 
+const DECIDE = tool('decide', 'Decide on findings', 'Classify my inspection findings', 'BUYER_FINDING_DISPOSITION', 'check', ['repairs', 'post-close', 'dismiss']);
+const REPAIRS = tool('repairs', 'Repairs from your inspection', 'Show my open inspection findings', 'INSPECTION_FINDINGS', 'wrench', ['findings', 'inspector']);
+const FILES = tool('files', 'Purchase documents', 'Show my documents', 'DOCUMENT_LOOKUP', 'document', ['closing papers', 'deed', 'disclosure']);
+
 export type PurchaseStage = 'buying' | 'owned';
 /** Everything for a purchase, in the order it comes up. After closing only what is still ahead. */
 export const purchaseTools = (stage: PurchaseStage): Array<{ title: string; tools: Tool[] }> => (stage === 'owned'
-  ? [{ title: 'Your first 90 days', tools: [LEFT, MOVE, COSTS] }]
+  ? [{ title: 'Your first 90 days', tools: [LEFT, MOVE, COSTS] }, { title: 'From your purchase', tools: [REPAIRS, FILES] }]
   : [
     { title: 'Where it stands', tools: [NEXT, DATES, CONTRACT] },
-    { title: 'Inspection', tools: [INSPECTION, NEGOTIATE] },
+    { title: 'Inspection', tools: [INSPECTION, DECIDE, NEGOTIATE] },
     { title: 'Loan, insurance and title', tools: [FINANCING, ESTIMATES, INSURANCE, TITLE] },
     { title: 'Closing', tools: [PAPERS, DISCLOSURE, WALKTHROUGH, CLOSING] },
     { title: 'Moving in', tools: [MOVE, COSTS] },
@@ -67,6 +71,7 @@ const PHASES: Record<string, { label: string; tools: Tool[] }> = {
 export interface PurchaseCard {
   stage: PurchaseStage; label: string; /** Nothing moves until it is resumed. */ paused: boolean;
   /** As the plan holds it: a calendar day, or none. */ closing: string | null;
+  /** When it became theirs, and how many days ago. */ owned?: { since: string; days: number };
   done: number; total: number; percent: number; /** What the plan says comes next. */ next: string | null; first: Tool; tools: Tool[];
 }
 
@@ -76,7 +81,9 @@ export function purchaseCard(home: PurchaseHome | undefined): PurchaseCard | nul
   if (owner) {
     const phase = PHASES[owner.journey.stage];
     const { resolved, total, percent } = owner.journey.progress;
-    return phase ? { stage: 'owned', label: phase.label, paused: false, closing: null, done: resolved, total, percent, next: null, first: LEFT, tools: phase.tools } : null;
+    const { ownershipStartedAt: since, daysSinceOwnershipStart: days } = owner.journey;
+    return phase ? { stage: 'owned', label: phase.label, paused: false, closing: null, done: resolved, total, percent, next: null, first: LEFT,
+      tools: owner.evidence?.openMaterialFindingCount ? [...phase.tools, REPAIRS] : phase.tools, ...(since && days !== undefined ? { owned: { since, days } } : {}) } : null;
   }
   const plan = home?.overview;
   if (!plan || !['ACTIVE', 'PAUSED'].includes(plan.journey.status)) return null;

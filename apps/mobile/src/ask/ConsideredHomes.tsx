@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import { ApiError } from '../api/errors';
+import { AddressField } from '../home/AddressField';
+import { STATES } from '../home/states';
 import { api } from '../services';
 import { didNotLoad, LoadFailed } from '../ui/controls';
 import { FormSheet } from '../ui/FormSheet';
@@ -12,8 +13,10 @@ import { Group, Row } from '../ui/List';
 import { BoneRows, Skeleton } from '../ui/Skeleton';
 import { HEADING, useTheme } from '../ui/theme';
 import { More } from './CaptureForms';
-import { arrived, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
-import { FormCard, NAME_FITS, RowName, TextRow } from './FormRows';
+import { arrived, costLine, lostReply, HOME_FIELDS, HOME_GROUPS, homeChanges, homeLine, homeValues, readHome, type ConsideredHome, type HomeField, type HomeValues } from './buyerHomes';
+import { ChoiceField } from './ChoiceField';
+import { FormCard, FormRow, NAME_FITS, RowName, TextRow } from './FormRows';
+import { useComparison, useMove, useScenarios } from './HomePages';
 import { Btn } from './Interactions';
 
 /** The server routes the words exactly (candidateHomesReview.test.js). */
@@ -22,13 +25,24 @@ const SHOW = 'Show my candidate homes';
 /** iOS drops what opens while another screen is still leaving; the question waits for that too. */
 const AFTER = 350;
 
-/** The homes someone might buy (web CandidateHomesDialog): a list, and one form to add or change a home. Put aside, it keeps what was typed. */
-export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
-  open: boolean; accountId: string | null; online: boolean; onClose(): void; onAsk(question: string): void;
+/** Needed to move it to "my homes"; asked for as soon as there is an address to finish. */
+const PLACE = new Set<string>(['city', 'state', 'postalCode']);
+type At = 'HOME' | 'SCENARIOS' | 'COMPARE' | 'MOVE' | 'MOVED';
+
+/** The homes someone might buy (web CandidateHomesDialog): a list, one form to add or change a home, and a page for each. Put aside, it keeps what was typed. */
+export function ConsideredHomes({ open, accountId, online, onClose, onAsk, onOpenHome }: {
+  open: boolean; accountId: string | null; online: boolean; onClose(): void; onAsk(question: string): void; /** Ask about one of the person's own homes: a home that was moved there. */ onOpenHome(propertyId: string): void;
 }) {
   const theme = useTheme();
   const list = useQuery({ queryKey: ['considered-homes', accountId], queryFn: ({ signal }) => api.ask.consideredHomes(signal), enabled: open && !!accountId, staleTime: 0, retry: false });
   const homes = list.data ?? [];
+  const moved = useQuery({ queryKey: ['considered-moved', accountId], queryFn: ({ signal }) => api.ask.movedHomes(signal), enabled: open && !!accountId, staleTime: 0, retry: false });
+  /** Which page is open, and for which home. None: the list. */
+  const [at, setAt] = useState<At | null>(null);
+  const [chosen, setChosen] = useState<ConsideredHome | null>(null);
+  // Once it has been moved, the list read before that no longer knows the most about it.
+  const home = chosen?.promotedPropertyId ? chosen : homes.find(h => h.id === chosen?.id) ?? chosen;
+  const turn = (page: At | null) => { setDone(null); setProblem(null); setAt(page); };
   /** undefined: the list; null: a new home. */
   const [editing, setEditing] = useState<ConsideredHome | null | undefined>(undefined);
   const [values, setValues] = useState<HomeValues>({});
@@ -48,17 +62,42 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
   const original = useMemo(() => homeValues(editing ?? null), [editing]);
   const read = readHome(values);
   const touched = HOME_FIELDS.some(f => (values[f.key] ?? '').trim() !== original[f.key]);
-  const waits = (f: HomeField) => !f.first && !original[f.key];
+  const waits = (f: HomeField) => !f.first && !original[f.key] && !(PLACE.has(f.key) && !!values.addressLine?.trim());
 
   const start = (home: ConsideredHome | null) => { setEditing(home); setValues(homeValues(home)); setAttempted(false); setMore(false); setProblem(null); setDone(null); setUnsure(null); };
   const back = (said: string | null) => { setEditing(undefined); setProblem(null); setUnsure(null); setDone(said); };
   const cancel = () => {
     if (busy) return;
-    if (editing === undefined) { setDone(null); return onClose(); }
+    if (editing === undefined) { turn(null); return onClose(); }
     if (!touched) return back(null);
     Alert.alert('Leave this form?', unsure ? 'We couldn’t confirm whether this home was added.' : 'Nothing has been saved.', [{ text: 'Keep editing', style: 'cancel' }, { text: 'Discard', style: 'destructive', onPress: () => back(null) }]);
   };
-  const ask = (question: string) => { setDone(null); onClose(); asking.current = setTimeout(() => onAsk(question), AFTER); };
+  const scenarios = useScenarios({ home, open: open && at === 'SCENARIOS', online, onBack: () => turn('HOME') });
+  const comparison = useComparison({ homes, open: open && at === 'COMPARE', online, onBack: () => turn(null), onCompare: () => ask(COMPARE) });
+  const move = useMove({ home, open: open && at === 'MOVE' && editing === undefined, online, onBack: () => turn('HOME'), onEdit: () => start(home), onMoved: propertyId => {
+    setChosen(h => (h ? { ...h, promotedPropertyId: propertyId } : h)); turn('MOVED'); void list.refetch(); void moved.refetch();
+  } });
+  const cost = useQuery({ queryKey: ['considered-scenarios', home?.id], queryFn: ({ signal }) => api.ask.scenarios(home!.id, signal), enabled: open && at === 'HOME' && !!home, staleTime: 0, retry: false });
+  const remove = (gone: ConsideredHome, wasMoved: boolean) => Alert.alert(wasMoved ? 'Remove this note?' : `Remove ${gone.label}?`,
+    wasMoved ? 'Only the details you kept while deciding are deleted. The home itself is not changed.' : 'What you entered and its scenarios are deleted. This can’t be undone.',
+    [{ text: 'Keep it', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => void removeNow(gone, wasMoved) }]);
+  const removeNow = async (gone: ConsideredHome, wasMoved: boolean) => {
+    if (running.current) return;
+    if (!online) return setProblem('You’re offline. Nothing was removed.');
+    running.current = true; setBusy(true); setProblem(null);
+    const from = wasMoved ? moved : list;
+    try {
+      let failed: unknown = null;
+      try { await api.ask.removeConsideredHome(gone.id, wasMoved); } catch (error) { failed = error; }
+      const now = await from.refetch();
+      if (!alive.current) return;
+      // A lost reply may still have removed it: the list says.
+      if (failed && (now.isError || !now.data || now.data.some(h => h.id === gone.id))) return setProblem(lostReply(failed) ? 'We couldn’t confirm it was removed. It’s safe to try again.' : (failed as Error).message);
+      haptics.done(); turn(null); setChosen(null); setDone(`Removed ${gone.label}.`);
+    } finally { running.current = false; if (alive.current) setBusy(false); }
+  };
+  const openHome = (propertyId: string) => { turn(null); setChosen(null); onClose(); onOpenHome(propertyId); };
+  const ask = (question: string) => { turn(null); onClose(); asking.current = setTimeout(() => onAsk(question), AFTER); };
 
   const saved = (name: string, adding: boolean) => { haptics.done(); back(adding ? `Added ${name}.` : `Saved ${name}.`); };
   /** Whether a home whose reply was lost is there after all. Asked before it can be sent again, so it is not added twice. */
@@ -88,12 +127,12 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
         const home = editing ? await api.ask.changeConsideredHome(editing.id, body) : await api.ask.addConsideredHome(body);
         if (!alive.current) return;
         void list.refetch();
+        setChosen(home);
         saved(home.label, !editing);
       }
     } catch (error) {
       if (!alive.current) return;
-      const lost = !(error instanceof ApiError) || error.isNetwork || (typeof error.status === 'number' && error.status >= 500);
-      if (!lost) setProblem(error.message);
+      if (!lostReply(error)) setProblem((error as Error).message);
       else if (editing) setProblem('We couldn’t confirm your changes were saved. It’s safe to try again.');
       else await check(before);
     } finally { running.current = false; if (alive.current) setBusy(false); }
@@ -101,17 +140,24 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
 
   const draw = (field: HomeField, first: boolean) => {
     const value = values[field.key] ?? '';
+    if (field.key === 'state') {
+      // Whatever was saved before can be kept, even if it is not one of these.
+      const options = !value || STATES.some(s => s.value === value) ? STATES : [{ value, label: value }, ...STATES];
+      return <FormRow key={field.key} first={first} line theme={theme} view={fieldRef(field.key)}><ChoiceField row={<RowName grow theme={theme} label={field.label} changed={!!editing && value !== original.state} />} label={field.label} options={options} chosen={value ? [value] : []} disabled={busy || !!unsure}
+        onToggle={state => setValues(v => ({ ...v, state }))} /></FormRow>;
+    }
     return (
       <TypingContext.Provider key={field.key} value={inputRef(field.key)}><TextRow first={first} theme={theme} view={fieldRef(field.key)} short={field.label.length <= NAME_FITS} label={field.label} value={value} disabled={busy || !!unsure}
-        name={<RowName theme={theme} label={field.label} required={field.required} changed={!!editing && value.trim() !== original[field.key]} />}
+        name={<RowName theme={theme} label={field.label} changed={!!editing && value.trim() !== original[field.key]} />}
         note={field.note} problem={attempted ? read.problems[field.key] : null} multiline={field.key === 'notes'} maxLength={field.key === 'notes' ? 2000 : field.key === 'label' ? 120 : 300}
-        keyboard={field.kind === 'text' ? 'default' : field.kind === 'whole' ? 'number-pad' : 'decimal-pad'} placeholder={field.required ? 'Required' : 'Optional'}
+        amount={field.kind === 'dollars'} keyboard={field.key === 'listingUrl' ? 'url' : field.key === 'postalCode' ? 'numbers-and-punctuation' : field.kind === 'text' ? 'default' : field.kind === 'whole' ? 'number-pad' : 'decimal-pad'} placeholder="Optional"
         onChange={text => setValues(v => ({ ...v, [field.key]: text }))} /></TypingContext.Provider>
     );
   };
   const lay = (fields: HomeField[]) => <FormCard theme={theme}>{fields.map((f, i) => draw(f, i === 0))}</FormCard>;
   const extra = HOME_FIELDS.filter(waits);
-  const shown = HOME_FIELDS.filter(f => !waits(f));
+  // The address has its own field above the rows, which looks it up.
+  const shown = HOME_FIELDS.filter(f => f.key !== 'addressLine' && !waits(f));
   const underHeadings = (fields: HomeField[]) => HOME_GROUPS.filter(g => fields.some(f => f.group === g.id)).map(g => (
     <View key={g.id} style={styles.gap}>
       <Text accessibilityRole="header" style={[styles.heading, { color: theme.text }]}>{g.title}</Text>
@@ -130,9 +176,47 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
           <Btn theme={theme} wide kind="primary" label={busy ? (unsure ? 'Checking…' : 'Saving…') : unsure ? 'Check whether it was added' : editing ? 'Save changes' : 'Add this home'} disabled={busy} onPress={() => void save()} />
         </>}>
         <Text style={muted}>Kept on your own list, apart from your home records. A blank is shown as “not entered”, never as zero.</Text>
-        {shown.length > 6 ? underHeadings(shown) : lay(shown)}
+        {busy || unsure ? <Text style={[styles.body, { color: theme.text }]}>{values.addressLine}</Text> : <AddressField value={values.addressLine ?? ''} onChange={text => setValues(v => ({ ...v, addressLine: text }))}
+          onFound={found => setValues(v => ({ ...v, addressLine: [found.address, found.unit].filter(Boolean).join(', '), city: found.city, state: found.state, postalCode: found.zipCode }))} />}
+        {attempted && read.problems.addressLine ? <Text style={[styles.note, { color: theme.critical }]}>{read.problems.addressLine}</Text> : null}
+        {shown.length > 8 ? underHeadings(shown) : lay(shown)}
         {extra.some(f => f.group === 'COSTS' || f.group === 'FINANCING') ? <Text style={muted}>Add taxes, insurance and your loan to see what it would cost to buy and own.</Text> : null}
         <More theme={theme} fields={extra} open={more} onToggle={() => setMore(m => !m)}><View style={styles.groups}>{underHeadings(extra)}</View></More>
+      </FormSheet>
+    );
+  }
+  const sheet = at === 'SCENARIOS' ? scenarios : at === 'COMPARE' ? comparison : at === 'MOVE' ? move : null;
+  if (sheet) return <FormSheet visible={open} title={sheet.title} cancelLabel={sheet.back} onCancel={sheet.onBack} onAside={onClose} footer={sheet.footer}>{sheet.body}</FormSheet>;
+  if (home && (at === 'MOVED' || (at === 'HOME' && home.promotedPropertyId))) {
+    const its = home.promotedPropertyId;
+    return (
+      <FormSheet visible={open} title={home.label} cancelLabel="Back" onCancel={() => { if (!busy) turn(null); }} onAside={onClose}
+        footer={<>{problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}{its ? <Btn theme={theme} wide kind="primary" label="Open this home" disabled={busy || !online} onPress={() => openHome(its)} /> : null}</>}>
+        <View accessibilityLiveRegion="polite" style={[styles.empty, { backgroundColor: theme.surface }]}>
+          <IconTile name="home" size={54} />
+          <Text accessibilityRole="header" style={[styles.emptyTitle, { color: theme.text }]}>{at === 'MOVED' ? 'It’s in your homes' : 'Already in your homes'}</Text>
+          <Text style={[styles.body, { color: theme.muted }]}>It was moved as under contract. Open it for deadlines, inspection, loan and closing.</Text>
+        </View>
+        {at === 'HOME' ? <Group><Row icon="trash" danger label="Remove what I kept while deciding" detail="The home itself stays" onPress={() => remove(home, true)} /></Group> : null}
+      </FormSheet>
+    );
+  }
+  if (home && at === 'HOME') {
+    const number = cost.data?.scenarios.length ?? 0;
+    return (
+      <FormSheet visible={open} title={home.label} cancelLabel="Back" onCancel={() => { if (!busy) turn(null); }} onAside={onClose}
+        footer={<>{problem ? <Text accessibilityRole="alert" style={[styles.note, { color: theme.critical }]}>{problem}</Text> : null}<Btn theme={theme} wide kind="primary" label="I’m under contract" disabled={busy || !online} onPress={() => turn('MOVE')} /></>}>
+        {done ? <Text accessibilityLiveRegion="polite" style={[styles.note, styles.bold, { color: theme.positive }]}>{done}</Text> : null}
+        <View style={[styles.empty, { backgroundColor: theme.surface }]}>
+          <Text style={[styles.body, { color: theme.text }]}>{homeLine(home)}</Text>
+          {cost.data?.asEntered ? <Text style={[styles.body, { color: theme.text }]}>{costLine(cost.data.asEntered)}</Text> : null}
+          {home.notes ? <Text style={muted}>{home.notes}</Text> : null}
+        </View>
+        <Group>
+          <Row icon="edit" label="Edit details" onPress={() => start(home)} />
+          <Row icon="compare" label="Cost scenarios" detail={number ? `${number} saved` : 'Try a different offer, down payment or rate'} onPress={() => turn('SCENARIOS')} />
+        </Group>
+        <Group><Row icon="trash" danger label="Remove from my list" onPress={() => remove(home, false)} /></Group>
       </FormSheet>
     );
   }
@@ -146,7 +230,7 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
       {didNotLoad(list) ? <LoadFailed message="We couldn’t load the homes you’re considering." busy={list.isFetching} onRetry={() => void list.refetch()} />
         : !list.data ? <Skeleton label="Loading your homes"><BoneRows rows={3} /></Skeleton>
           : homes.length ? (
-            <Group>{homes.map(home => <Row key={home.id} icon="home" label={home.label} detail={homeLine(home)} hint="Opens its details to change" onPress={() => start(home)} />)}</Group>
+            <Group>{homes.map(home => <Row key={home.id} icon="home" label={home.label} detail={homeLine(home)} hint="Opens it" onPress={() => { turn('HOME'); setChosen(home); }} />)}</Group>
           ) : (
             <View style={[styles.empty, { backgroundColor: theme.surface }]}>
               <IconTile name="compare" size={54} />
@@ -154,6 +238,8 @@ export function ConsideredHomes({ open, accountId, online, onClose, onAsk }: {
               <Text style={[styles.body, { color: theme.muted }]}>Add the homes you might buy. With two or more, Cozy can compare them side by side and show what each would cost to buy and own, using your numbers.</Text>
             </View>
           )}
+      {homes.length > 1 ? <Group><Row icon="compare" label="Choose what to compare" detail="Which homes, and what matters to you" onPress={() => turn('COMPARE')} /></Group> : null}
+      {moved.data?.length ? <Group title="Moved to your homes">{moved.data.map(h => <Row key={h.id} icon="home" label={h.label} detail="Open it, or remove what you kept" onPress={() => { turn('HOME'); setChosen(h); }} />)}</Group> : null}
     </FormSheet>
   );
 }

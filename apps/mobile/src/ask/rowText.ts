@@ -91,8 +91,13 @@ export function splitChips<F extends { label: string }>(filters: F[]): { narrow:
  * Separate ways to narrow one list, told apart by their "all" choice ("status-all", "type-all"). The first stays a strip; each other one
  * becomes a menu that starts with its "all".
  */
-export function splitGroups<F extends { id: string }>(filters: F[]): { strip: F[]; menus: F[][] } {
+export function splitGroups<F extends { id: string; label?: string }>(filters: F[]): { strip: F[]; menus: F[][] } {
   const kindOf = (id: string) => id.split('-')[0];
+  // The deadline list: how soon stays a strip, and its phase ("All", "Insurance") is the menu beside it.
+  if (filters.some(f => f.id.startsWith('urgency-'))) {
+    const phases = filters.filter(f => !f.id.startsWith('urgency-'));
+    return { strip: filters.filter(f => !phases.includes(f)), menus: phases.length > 1 ? [phases.map(f => (f.id === 'all' ? { ...f, label: 'All phases' } : f))] : [] };
+  }
   const kinds = filters.filter(f => /^[a-z]+-all$/.test(f.id) && f.id !== 'clear-all').map(f => kindOf(f.id));
   if (kinds.length < 2) return { strip: filters, menus: [] };
   const others = kinds.slice(1);
@@ -105,4 +110,12 @@ export function isFacts(items: Array<{ description?: string | null; meta: string
   if (items.length < 2) return false;
   const plain = items.every(i => !!i.description && i.description.length <= 34 && !i.status && !i.actions?.length && !i.warnings?.length);
   return plain && items.filter(i => /\d/.test(i.description!)).length * 2 >= items.length;
+}
+
+/** A list the server can search: what to ask it ("Show all deadlines · urgency Overdue") and what is searched for now. */
+export function listSearch(filters: Array<{ id: string; message: string; active: boolean }>): { base: string; applied: string } | null {
+  const on = filters.find(f => f.active && f.id.startsWith('urgency-'));
+  if (!on) return null;
+  const [base, applied = ''] = on.message.split(' · search ');
+  return { base, applied };
 }

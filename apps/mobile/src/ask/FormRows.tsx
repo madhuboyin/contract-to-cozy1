@@ -28,7 +28,7 @@ export function Choice({ label, selected, onPress, disabled, theme, multiple }: 
 
 export function Input({ label, value, onChange, theme, disabled, multiline, keyboard, placeholder, maxLength, plain, end, grows, amount, inputRef, onLeave }: {
   label: string; value: string; /** Dollars: shown with its commas once it has been typed. */ amount?: boolean; onChange(v: string): void; theme: Theme; disabled?: boolean; multiline?: boolean;
-  keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad';
+  keyboard?: 'default' | 'number-pad' | 'decimal-pad' | 'numbers-and-punctuation' | 'email-address' | 'phone-pad' | 'url';
   placeholder?: string; maxLength?: number;
   /** In a card, whose edge is the field's edge. */
   plain?: boolean;

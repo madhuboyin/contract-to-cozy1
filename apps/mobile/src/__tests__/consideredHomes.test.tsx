@@ -2,12 +2,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { ApiError } from '../api/errors';
-import { arrived, homeChanges, homeLine, homeValues, mentionsHomes, readHome } from '../ask/buyerHomes';
+import { arrived, costLine, readScenario, scenarioValues, homeChanges, homeLine, homeValues, mentionsHomes, readHome } from '../ask/buyerHomes';
 
 const mockList = jest.fn();
 const mockAdd = jest.fn();
 const mockChange = jest.fn();
-jest.mock('../services', () => ({ api: { ask: {
+const mockMoved = jest.fn();
+const mockRemove = jest.fn();
+const mockComparison = jest.fn();
+const mockSaveComparison = jest.fn();
+const mockScenarios = jest.fn();
+const mockSaveScenario = jest.fn();
+const mockReview = jest.fn();
+const mockMove = jest.fn();
+const mockDetails = jest.fn();
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'token' }));
+jest.mock('../services', () => ({ api: { addresses: { suggest: async () => [{ placeId: 'm', label: '12 Maple Ave, Durham, NC' }], details: (...a: unknown[]) => mockDetails(...a) }, ask: {
+  movedHomes: () => mockMoved(), removeConsideredHome: (...a: unknown[]) => mockRemove(...a), comparison: () => mockComparison(), saveComparison: (...a: unknown[]) => mockSaveComparison(...a),
+  scenarios: (...a: unknown[]) => mockScenarios(...a), saveScenario: (...a: unknown[]) => mockSaveScenario(...a), removeScenario: jest.fn(), reviewMove: (...a: unknown[]) => mockReview(...a), moveHome: (...a: unknown[]) => mockMove(...a),
   consideredHomes: (...a: unknown[]) => mockList(...a), addConsideredHome: (...a: unknown[]) => mockAdd(...a), changeConsideredHome: (...a: unknown[]) => mockChange(...a),
 } } }));
 /* eslint-disable @typescript-eslint/no-require-imports */
@@ -21,11 +33,11 @@ const oak = { id: 'h2', label: 'Oak Lane' };
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 const type = (label: string, text: string) => fireEvent.changeText(screen.getByLabelText(label), text);
 const show = async (over = {}) => {
-  const props = { open: true, accountId: 'u1', online: true, onClose: jest.fn(), onAsk: jest.fn(), ...over };
+  const props = { open: true, accountId: 'u1', online: true, onClose: jest.fn(), onAsk: jest.fn(), onOpenHome: jest.fn(), ...over };
   await render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })}><ConsideredHomes {...props} /></QueryClientProvider>);
   return props;
 };
-beforeEach(() => { [mockList, mockAdd, mockChange].forEach(m => m.mockReset()); mockList.mockResolvedValue([]); });
+beforeEach(() => { [mockList, mockAdd, mockChange, mockMoved, mockRemove, mockComparison, mockSaveComparison, mockScenarios, mockSaveScenario, mockReview, mockMove, mockDetails].forEach(m => m.mockReset()); mockList.mockResolvedValue([]); mockMoved.mockResolvedValue([]); mockScenarios.mockResolvedValue({ scenarios: [] }); });
 
 describe('the rules', () => {
   test('a blank is not entered, dollars become cents and years months', () => {
@@ -35,9 +47,28 @@ describe('the rules', () => {
   });
   test('what makes no sense is refused with its name, not adjusted', () => {
     expect(readHome({ listPriceCents: 'lots', bedrooms: '2.5', downPaymentPercent: '120', yearBuilt: '12', listingUrl: 'zillow.com', bathrooms: '-1' }).problems).toEqual({
-      label: 'Name is required.', listPriceCents: 'Price must be a number.', bedrooms: 'Bedrooms must be a whole number.', downPaymentPercent: 'Down payment must be at most 100.',
+      label: 'Enter the address or a name.', listPriceCents: 'Price must be a number.', bedrooms: 'Bedrooms must be a whole number.', downPaymentPercent: 'Down payment must be at most 100.',
       yearBuilt: 'Year built must be at least 1600.', listingUrl: 'Start the link with http:// or https://.', bathrooms: 'Bathrooms must be a number.' });
     expect(readHome({ label: 'x', listPriceCents: '99999999' }).problems.listPriceCents).toMatch(/at most 20,000,000/);
+  });
+  test('a slip in a number is asked about, not read as another number', () => {
+    for (const [listPriceCents, downPaymentPercent] of [['4,50,000', '20'], ['5%', '$20']]) expect(Object.keys(readHome({ label: 'x', listPriceCents, downPaymentPercent }).problems)).toContain('listPriceCents');
+    expect(readHome({ label: 'x', downPaymentPercent: '$20' }).problems.downPaymentPercent).toBeTruthy();
+    expect(readHome({ label: 'x', listPriceCents: '1,250,000', downPaymentPercent: '20%' }).body).toMatchObject({ listPriceCents: 125_000_000, downPaymentPercent: 20 });
+  });
+  test('an address names the home when nothing else does', () => {
+    expect(readHome({ addressLine: '12 Maple Ave' }).body.label).toBe('12 Maple Ave');
+  });
+  test('a scenario needs a number, keeps the website’s keys, and is named by its numbers', () => {
+    const blank = scenarioValues(null);
+    expect(readScenario(blank, null).problems.offerPriceUsd).toBeTruthy();
+    expect(readScenario({ ...blank, offerPriceUsd: '$410,000', downPaymentPercent: '20' }, null)).toEqual({ problems: {}, body: { label: '$410,000 offer · 20% down', notes: null, inputs: { offerPriceUsd: 410_000, downPaymentPercent: 20 } } });
+    const saved = { id: 's', label: '20% down', inputs: { downPaymentPercent: 20, somethingElse: 'kept' } };
+    expect(readScenario({ ...scenarioValues(saved), downPaymentPercent: '10' }, saved).body).toMatchObject({ label: '10% down', inputs: { downPaymentPercent: 10, somethingElse: 'kept' } });
+  });
+  test('a cost says what is known and what it still needs', () => {
+    expect(costLine({ cashToCloseCents: 9_200_000, monthlyCents: 314_000, missing: ['hoaMonthlyCents'] })).toBe('$92,000 to close · $3,140 a month');
+    expect(costLine({ cashToCloseCents: 9_200_000, monthlyCents: null, missing: ['mortgageTermMonths', 'annualInsuranceCents'] })).toBe('$92,000 to close. For the rest, add insurance a year and loan term');
   });
   test('a saved home reads back unchanged, and only edits are sent', () => {
     expect(homeValues(maple)).toMatchObject({ listPriceCents: '425000', mortgageTermMonths: '7.5', city: 'Durham', notes: '' });
@@ -65,7 +96,7 @@ test('adds a home: the short form first, one save, and back to the list', async 
   await press('Add a home');
   expect(screen.queryByLabelText('Mortgage rate (%)')).toBeNull();
   await press('Add this home');
-  expect(screen.getByText('Name is required.')).toBeTruthy();
+  expect(screen.getByText('Enter the address or a name.')).toBeTruthy();
   expect(mockAdd).not.toHaveBeenCalled();
   await type('Name', 'Oak Lane');
   await press('Additional details');
@@ -83,6 +114,7 @@ test('an edit opens what is filled in and sends only the change', async () => {
   mockChange.mockResolvedValue({ ...maple, city: 'Raleigh' });
   await show();
   await fireEvent.press(await screen.findByRole('button', { name: /^Maple Street/ }));
+  await press('Edit details');
   await type('City', 'Raleigh');
   await press('Save changes');
   await screen.findByText('Saved Maple Street.');
@@ -166,4 +198,106 @@ test('an answer that names the list opens it, only where it can be opened', asyn
   expect(open).toHaveBeenCalledTimes(1);
   await view.rerender(tree(null));
   expect(screen.queryByRole('button', { name: 'Homes I’m considering' })).toBeNull();
+});
+
+const openMaple = async (over = {}) => { mockList.mockResolvedValue([maple, oak]); const props = await show(over); await fireEvent.press(await screen.findByRole('button', { name: /^Maple Street/ })); return props; };
+const answerAlert = async (label: string, spy: jest.SpyInstance) => act(async () => { (spy.mock.calls.at(-1)![2] as Array<{ text: string; onPress?(): void }>).find(b => b.text === label)!.onPress?.(); });
+
+test('choosing a matching address fills in the rest of it, and the home can be named by it', async () => {
+  mockDetails.mockResolvedValue({ address: '12 Maple Avenue', city: 'Durham', state: 'NC', zipCode: '27701' });
+  mockAdd.mockImplementation(async body => ({ id: 'n', ...body }));
+  await show();
+  await screen.findByText(/Add the homes you might buy/);
+  await press('Add a home');
+  expect(screen.queryByLabelText('ZIP code')).toBeNull();
+  await type('Street address', '12 Map');
+  await fireEvent.press(await screen.findByRole('button', { name: /12 Maple Ave/ }));
+  await waitFor(() => expect(screen.getByLabelText('ZIP code').props.value).toBe('27701'));
+  await press('Add this home');
+  await waitFor(() => expect(mockAdd).toHaveBeenCalledWith(expect.objectContaining({ label: '12 Maple Avenue', addressLine: '12 Maple Avenue', city: 'Durham', state: 'NC', postalCode: '27701' })));
+});
+
+test('removing asks first; a lost reply is checked against the list', async () => {
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  await openMaple();
+  await press('Remove from my list');
+  expect(mockRemove).not.toHaveBeenCalled();
+  mockRemove.mockRejectedValue(new ApiError('x', 'NETWORK'));
+  await answerAlert('Remove', alert);
+  await screen.findByText(/couldn’t confirm it was removed/);
+  mockList.mockResolvedValue([oak]);
+  await press('Remove from my list');
+  await answerAlert('Remove', alert);
+  await screen.findByText('Removed Maple Street.');
+  expect(mockRemove).toHaveBeenCalledWith('h1', false);
+  alert.mockRestore();
+});
+
+test('what to compare is chosen, kept and used; one home is not enough', async () => {
+  mockList.mockResolvedValue([maple, oak]);
+  mockComparison.mockResolvedValue({ saved: null, dimensions: [{ key: 'listPriceCents', label: 'List price' }] });
+  const { onAsk } = await show();
+  await fireEvent.press(await screen.findByRole('button', { name: /^Choose what to compare/ }));
+  await fireEvent.press(await screen.findByRole('checkbox', { name: 'Oak Lane' }));
+  expect(screen.getByRole('button', { name: 'Compare these' }).props.accessibilityState).toEqual({ disabled: true });
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'Oak Lane' }));
+  await fireEvent.press(screen.getByRole('checkbox', { name: 'List price' }));
+  await press('Compare these');
+  await waitFor(() => expect(onAsk).toHaveBeenCalledWith('Compare my candidate homes'));
+  expect(mockSaveComparison).toHaveBeenCalledWith({ candidateIds: ['h1', 'h2'], dimensions: ['listPriceCents'] });
+});
+
+test('a scenario is saved against the home and shows the server’s figures', async () => {
+  const asEntered = { cashToCloseCents: 9_200_000, monthlyCents: 314_000, missing: [] };
+  mockScenarios.mockResolvedValue({ scenarios: [], asEntered });
+  await openMaple();
+  await screen.findByText('$92,000 to close · $3,140 a month');
+  await press(/^Cost scenarios/);
+  await fireEvent.press(await screen.findByRole('button', { name: 'Try different numbers' }));
+  await type('Offer ($)', '410000');
+  mockScenarios.mockResolvedValue({ asEntered, scenarios: [{ id: 's', label: '$410,000 offer', inputs: { offerPriceUsd: 410_000 }, cost: { cashToCloseCents: 8_800_000, monthlyCents: 300_000, missing: [] } }] });
+  await press('Save and see the cost');
+  await screen.findByText('$88,000 to close · $3,000 a month');
+  expect(mockSaveScenario).toHaveBeenCalledWith('h1', null, { label: '$410,000 offer', inputs: { offerPriceUsd: 410_000 }, notes: null });
+});
+
+describe('under contract', () => {
+  const review = (over = {}) => ({ token: 't', existingHome: null, blockedReason: null, canPromote: true, proposal: { fields: [{ field: 'address', value: '12 Maple Ave', source: 'USER_ENTERED', asOf: null }], missingRequired: [], notCarriedOver: ['Notes'] }, ...over });
+  test('is reviewed before anything happens, then opens the home it became', async () => {
+    mockReview.mockResolvedValue(review());
+    mockMove.mockResolvedValue({ propertyId: 'p9' });
+    const { onOpenHome } = await openMaple();
+    await press('I’m under contract');
+    await screen.findByText('12 Maple Ave');
+    expect(screen.getByText('Notes')).toBeTruthy();
+    expect(mockMove).not.toHaveBeenCalled();
+    await press('Add it as under contract');
+    await screen.findByText('It’s in your homes');
+    expect(mockMove).toHaveBeenCalledWith('h1', { token: 't', linkToExistingHome: false, targetCloseDate: null });
+    await press('Open this home');
+    expect(onOpenHome).toHaveBeenCalledWith('p9');
+  });
+  test('says what is missing and opens the form; a home already there is linked; one that is owned is refused', async () => {
+    mockReview.mockResolvedValueOnce(review({ canPromote: false, proposal: { fields: [], missingRequired: ['ZIP code'], notCarriedOver: [] } }));
+    await openMaple();
+    await press('I’m under contract');
+    await screen.findByText('Add the ZIP code before moving this home.');
+    await press('Add what’s missing');
+    expect(screen.getByText('Edit Maple Street')).toBeTruthy();
+    mockReview.mockResolvedValue(review({ existingHome: { propertyId: 'p1', name: null, address: '12 Maple Ave', linkable: true } }));
+    await press('Cancel');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Link to my existing home' }));
+    await waitFor(() => expect(mockMove).toHaveBeenCalledWith('h1', expect.objectContaining({ linkToExistingHome: true })));
+  });
+  test('a lost reply is looked up before it can be sent again', async () => {
+    mockReview.mockResolvedValue(review());
+    mockMove.mockRejectedValue(new ApiError('x', 'NETWORK'));
+    await openMaple();
+    await press('I’m under contract');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add it as under contract' }));
+    await screen.findByText(/safe to try again/);
+    mockMoved.mockResolvedValue([{ ...maple, promotedPropertyId: 'p9' }]);
+    await press('Add it as under contract');
+    await screen.findByText('It’s in your homes');
+  });
 });

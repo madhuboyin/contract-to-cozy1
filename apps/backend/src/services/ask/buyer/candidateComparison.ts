@@ -86,6 +86,20 @@ const sumOrNull = (lines: readonly CostLine[], required: readonly string[]): { c
   return { cents: missing.length ? null : lines.reduce((sum, line) => sum + (line.cents ?? 0), 0), missing };
 };
 
+/** The home with a saved scenario's own numbers in place of its entered ones. Anything the scenario does not say stays as entered. */
+export function withScenario(candidate: CandidateFacts, inputs: unknown): CandidateFacts {
+  const said = (inputs && typeof inputs === 'object' ? inputs : {}) as Record<string, unknown>;
+  const number = (key: string, max: number) => { const value = said[key]; return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= max ? value : undefined; };
+  const offer = number('offerPriceUsd', 1e9); const down = number('downPaymentPercent', 100); const rate = number('interestRatePercent', 30);
+  return { ...candidate, ...(offer === undefined ? {} : { listPriceCents: Math.round(offer * 100) }), ...(down === undefined ? {} : { downPaymentPercent: down }), ...(rate === undefined ? {} : { mortgageRatePercent: rate }) };
+}
+
+/** The two totals people weigh a scenario by, with what has to be entered before each can be worked out. */
+export function scenarioCost(candidate: CandidateFacts) {
+  const { estimatedCashToClose: cash, estimatedMonthlyOwnership: monthly } = buyerCostBreakdown(candidate);
+  return { cashToCloseCents: cash.cents, monthlyCents: monthly.cents, missing: [...new Set([...cash.missing, ...monthly.missing])] };
+}
+
 /**
  * Purchase price, estimated cash to close, estimated monthly ownership cost and one-time work, kept as four separate answers. A figure is computed only from inputs the buyer
  * entered; an input that is not entered makes the dependent figure null and is named, never defaulted. Optional recurring lines (HOA, utilities) that are not entered are shown

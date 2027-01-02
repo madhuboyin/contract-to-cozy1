@@ -905,7 +905,7 @@ Not yet seen on a phone.
 ### Homes I'm considering (2026-12-30, FRD 1.654)
 
 - `ConsideredHomes.tsx` (list and form in one `FormSheet`) and `buyerHomes.ts` (the website's form rules). Opened through `ConsideredContext` and the + menu.
-- This replaces the 1.652 note that a home can only be added on the website. Removing one, scenarios, choosing what to compare and "Under contract?" are still website only.
+- This replaces the 1.652 note that a home can only be added on the website. Removing one, scenarios, choosing what to compare and "Under contract" came in 1.702; findings on a considered home are still website only.
 - Not checked on a phone.
 
 ### Looking to buy, and a purchase on the home screen (2027-01-01, FRD 1.701)
@@ -913,6 +913,15 @@ Not yet seen on a phone.
 - `HomeProvider.shopping` is a place of its own: no home is selected, saved under the same key as a home, and ended by choosing one. `useConversation(null, account, true)` sends `propertyId: null` with `lifecycleMode`.
 - `buying.ts` holds the general questions, the purchase tools and `purchaseCard`; `BuyerPorch.tsx` and `PurchaseCard.tsx` show them. The purchase is read from `closing-home` only when the server says the home is being bought or was just bought.
 - Deploy the server first: an older one refuses the no-home history and loses the deadline filters.
+- Not checked on a phone.
+
+### Considered homes in full, purchase tasks and follow-ups (2027-01-01, FRD 1.702)
+
+- `HomePages.tsx` holds the scenario, comparison and "under contract" pages; the one `FormSheet` in `ConsideredHomes.tsx` draws them, because iOS can drop a sheet that replaces another.
+- `PurchaseRecord.tsx` reads a purchase task or an inspection finding when its sheet opens (`ItemSheetBody`), only for the home on screen. It asks for a finding's text only when the person's role is OWNER: the findings route does not hide it from others.
+- `taskFollowUp.ts` is the website's reading of a follow-up (`useAskRequest.ts`); keep the two the same. The open task is state in `ask.tsx`, tied to the home and session, and shown by `Composer`.
+- `listSearch` and the `urgency-` case of `splitGroups` in `rowText.ts` read the deadline list's own filters; the search is part of the filter message.
+- Deploy the server first: an older one has no scenario costs, no report ID on buyer findings, and can lose the next page of a buyer list.
 - Not checked on a phone.
 
 ### Adding a home and filling in its details (2026-12-30, FRD 1.655)
