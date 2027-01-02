@@ -1,5 +1,13 @@
 # Ask Cozy — Inline Workspace Product Requirements Document
 
+**Revision 1.705 — A home purchase can be recorded as closed, and the closing-day checklist is filled in inside Ask.**
+- **Fixed: no purchase could be closed.** Recording the close needed the stage `CLOSING_PREP`, and nothing in the product sets it: a purchase starts at `DUE_DILIGENCE` at the latest, and the lifecycle route refuses a stage. The close is now taken from any stage before it (`BUYER_STAGES_BEFORE_CLOSE`), on the website and in Ask, once every recorded prerequisite is met. A paused, cancelled or owned home is refused as before.
+- **Closing-day forms (website's Ask and app).** Three in `BUYER_PLAN_SETUP_COMMAND` (`support/buyerClosingDayForms.ts`), confirmed like every change: `CLOSING_BEFORE` (identification, documents, funds, blockers, questions; a new question; the owner's documents to bring and notes), `CLOSING_AT` (signing, copies, possession; keys, remotes, access codes, mailbox, warranties; signed papers) and `CLOSING_APPOINTMENT` (day, time at the home, method, place), which had no form in Ask. They close once the closing is recorded.
+- **Closing-day answer.** "Still needed" lists what is missing under the form that holds it, with the button that opens it; so does "Not ready to record yet". Recording the close is offered only when nothing is missing. Directions to the website's Purchase tools are gone from both. After the close, the receipt leads to the purchase status, because closing day isn't answered once the home is owned.
+- **Times (app).** A time field takes "2:30 PM" as well as "14:30".
+- Not covered: a file on the Closing Disclosure form, and the Purchase tools direction on closing documents. The stage shown on the purchase still doesn't move before closing. The inspection and walkthrough plan forms ask for a date and time as typed text and accept only the full `2027-03-12T14:30:00Z` form.
+- Not run on a phone, a real database or the AI service.
+
 **Revision 1.704 — Who reads what an inspector wrote, and entering a home you're considering.**
 - **Inspection privacy, on the server.** The inspection endpoints returned the inspector's text and the cost estimates to every member. Now `inspectionFindingVisibility.ts` decides it once: the owner reads everything; a viewer gets only the structured finding, everywhere (findings, open items, fix-or-disclose, purchase evidence, walkthrough, the sale checklist, and the findings of a repair negotiation); a contributor keeps the text on the website's report pages, where they edit it, but not in Ask (`?surface=ask`, sent by the website's Ask and the app). Each row says `private`. Not covered: text someone wrote or copied into a negotiation case's own description, inputs and drafts.
 - **Findings for others in the home (app).** They see where it is, how serious, its status and what was decided, and the buttons they may use, with a line saying the rest is the owner's.
@@ -627,7 +635,7 @@ Tests: `tests/ask/browserRun20261213Rerun.test.js` (6). The routing corpus moves
 
 **Revision 1.489 — Sale Readiness width alignment (2026-11-01):** `Check my sale readiness` uses Ask's standard 960px Home Actions measure instead of widening the entire response to 1,140px merely because its checklist supports an optional shelves presentation. The progress summary and responsive checklist rows remain unchanged, including the homeowner's list/shelves choice; only the outer conversational measure changes. A focused answer-layout assertion pins the Sale Readiness block combination to the standard width.
 
-**Version:** 1.704
+**Version:** 1.705
 **Date:** October 26, 2026
 **Status:** Approved product direction; implementation is partial and tracked by requirement
 **Scope:** Ask Cozy interaction across homeowner-facing domains on desktop and mobile, including lightweight capability discovery and Ask-native completion

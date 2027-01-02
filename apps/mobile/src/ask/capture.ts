@@ -253,6 +253,14 @@ const amountText = (raw: string) => {
   return /^\d{1,3}(?:,\d{3})+(?:\.\d*)?$/.test(text) ? text.replace(/,/g, '') : text;
 };
 
+/** A time the way people write one ("2:30 PM", "14:30"), as the server takes it. "2:30" alone could be either half of the day, so it isn't guessed. */
+export function clockTime(raw: string): string | null {
+  const text = raw.trim();
+  if (/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(text)) return text;
+  const m = /^(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*([ap])\.?m\.?$/i.exec(text);
+  return m ? `${String((Number(m[1]) % 12) + (m[3].toLowerCase() === 'p' ? 12 : 0)).padStart(2, '0')}:${m[2] ?? '00'}` : null;
+}
+
 /** The value as the server will receive it; `undefined` means "leave this field out". */
 export function wireValue(field: CaptureField, raw: unknown): unknown {
   if (raw === null) return null;
@@ -265,7 +273,7 @@ export function wireValue(field: CaptureField, raw: unknown): unknown {
   }
   if (type === 'SHORT_TEXT' || type === 'LONG_TEXT' || type === 'TIME') {
     const text = str(raw) ? raw.trim() : '';
-    return text || undefined;
+    return (type === 'TIME' && clockTime(text)) || text || undefined;
   }
   if (type === 'BOOLEAN') return typeof raw === 'boolean' ? raw : undefined;
   if (type === 'SINGLE_SELECT') return str(raw) && raw ? raw : undefined;
@@ -334,7 +342,7 @@ export function fieldProblem(field: CaptureField, raw: unknown, allowNotSure: bo
     if (bounds.max !== undefined && n > bounds.max) return `Enter ${bounds.max} or less.`;
   }
   if ((s.type === 'SHORT_TEXT' || s.type === 'LONG_TEXT') && str(raw) && raw.trim().length > s.maxLength) return `Use at most ${s.maxLength} characters.`;
-  if (s.type === 'TIME' && str(raw) && raw.trim() && !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(raw.trim())) return 'Enter a 24-hour time such as 07:30.';
+  if (s.type === 'TIME' && str(raw) && raw.trim() && !clockTime(raw)) return 'Enter a time with AM or PM, such as 2:30 PM.';
   if (s.type === 'APPROXIMATE_DATE' && isObject(raw)) {
     if (raw.precision === 'UNKNOWN') return allowNotSure ? null : field.required ? missingAnswer(field) : null;
     const touched = str(raw.value) && raw.value.trim();

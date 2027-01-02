@@ -5,6 +5,7 @@
 // recommend proceeding or verify legal completion. The authorization (contributor and up) and the prerequisites are Desktop's, enforced again by
 // BuyerClosingDayService.confirmProfessionalClose; the readiness check here only lets the buyer see what is missing before they are asked to confirm.
 import { z } from 'zod';
+import { SETUP_ACTION_IDS, SETUP_MESSAGES } from './buyerPlanSetupCommand';
 
 export const PROFESSIONAL_CLOSE_MESSAGE = 'Record that my professional closing is complete.';
 export const PROFESSIONAL_CLOSE_ACTION_ID = 'buyer-closing-day-professional-close';
@@ -58,17 +59,43 @@ export interface ClosingDayView {
   lifecycle: { stage: string };
 }
 
+/** Where a missing prerequisite is filled in: one of the three closing-day forms, or the title contact. */
+export type CloseGapPlace = 'CLOSING_BEFORE' | 'CLOSING_AT' | 'CLOSING_APPOINTMENT' | 'TITLE_CONTACT';
+const AT_CLOSING = ['signingCompleted', 'copiesReceived', 'possessionConfirmed'];
+
 /** What still stands between the buyer and recording the close, in the order the service checks it. Empty means every prerequisite is met. */
-export function professionalCloseGaps(view: ClosingDayView): string[] {
-  const workspace = view.workspace;
-  if (!workspace) return ['The Closing Day checklist has not been started.'];
-  const gaps: string[] = [];
-  for (const [key, label] of Object.entries(CHECK_LABELS)) if (!workspace[key]) gaps.push(label);
-  for (const [key, label] of Object.entries(ITEM_STATUS_LABELS)) if (!workspace[key] || workspace[key] === 'UNKNOWN') gaps.push(`${label} status`);
-  if (!view.signedDocument) gaps.push('A current signed closing record');
+export function professionalCloseGapItems(view: ClosingDayView): Array<{ title: string; place: CloseGapPlace }> {
+  const workspace = view.workspace ?? {};
+  const gaps: Array<{ title: string; place: CloseGapPlace }> = [];
+  for (const [key, title] of Object.entries(CHECK_LABELS)) if (!workspace[key]) gaps.push({ title, place: AT_CLOSING.includes(key) ? 'CLOSING_AT' : 'CLOSING_BEFORE' });
+  for (const [key, label] of Object.entries(ITEM_STATUS_LABELS)) if (!workspace[key] || workspace[key] === 'UNKNOWN') gaps.push({ title: `${label} status`, place: 'CLOSING_AT' });
+  if (!view.signedDocument) gaps.push({ title: 'A current signed closing record', place: 'CLOSING_AT' });
   const appointment = view.appointment;
-  if (!appointment?.scheduledAt) gaps.push('The closing appointment time');
-  if (!appointment || !appointment.format || appointment.format === 'UNKNOWN') gaps.push('The closing appointment method');
-  if (!appointment?.trustedContact) gaps.push('A trusted title or escrow contact');
+  if (!appointment?.scheduledAt) gaps.push({ title: 'The closing appointment time', place: 'CLOSING_APPOINTMENT' });
+  if (!appointment || !appointment.format || appointment.format === 'UNKNOWN') gaps.push({ title: 'The closing appointment method', place: 'CLOSING_APPOINTMENT' });
+  if (!appointment?.trustedContact) gaps.push({ title: 'A trusted title or escrow contact', place: 'TITLE_CONTACT' });
   return gaps;
+}
+export const professionalCloseGaps = (view: ClosingDayView): string[] => professionalCloseGapItems(view).map((gap) => gap.title);
+
+const PLACES: Array<{ place: CloseGapPlace; title: string; label: string }> = [
+  { place: 'CLOSING_BEFORE', title: 'Before closing', label: 'Update before closing' }, { place: 'CLOSING_AT', title: 'At closing', label: 'Update at closing' },
+  { place: 'CLOSING_APPOINTMENT', title: 'Your appointment', label: 'Set my appointment' }, { place: 'TITLE_CONTACT', title: 'Title or escrow', label: 'Add my title or escrow contact' },
+];
+/** Opens the form a prerequisite is filled in on. */
+export const closingFormAction = (place: CloseGapPlace, style: 'PRIMARY' | 'SECONDARY' = 'SECONDARY') => ({
+  id: SETUP_ACTION_IDS[place], label: PLACES.find((entry) => entry.place === place)!.label, interactionType: 'START_WORKFLOW' as const, message: SETUP_MESSAGES[place], operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style,
+});
+/** What is missing, under the form that holds it, with the button that opens it. */
+export function closingGapList(view: ClosingDayView, id: string, title: string, description: string, canChange: boolean) {
+  const gaps = professionalCloseGapItems(view);
+  const places = PLACES.filter(({ place }) => gaps.some((gap) => gap.place === place));
+  return {
+    type: 'GROUPED_LIST' as const, filters: [], id, title, description,
+    sections: places.map(({ place, title: name }) => {
+      const items = gaps.filter((gap) => gap.place === place).map((gap, index) => ({ id: `${place.toLowerCase()}-${index}`, title: gap.title, description: null, meta: [], status: null, href: null }));
+      return { id: place.toLowerCase(), title: name, count: items.length, items };
+    }),
+    actions: canChange ? places.map(({ place }, index) => closingFormAction(place, index === 0 ? 'PRIMARY' : 'SECONDARY')) : [],
+  };
 }

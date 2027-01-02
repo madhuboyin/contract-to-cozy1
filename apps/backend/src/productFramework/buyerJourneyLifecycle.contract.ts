@@ -7,6 +7,9 @@ import {
 export type BuyerJourneyStageValue = z.infer<typeof BuyerJourneyStageSchema>;
 export type BuyerJourneyStatusValue = z.infer<typeof BuyerJourneyStatusSchema>;
 
+/** Where a purchase can be when its professional closing is recorded. The recorded prerequisites, not the stage, decide whether it may be. */
+export const BUYER_STAGES_BEFORE_CLOSE = ['EXPLORING', 'OFFER_CONTRACT', 'DUE_DILIGENCE', 'CLOSING_PREP'] as const satisfies readonly BuyerJourneyStageValue[];
+
 const FORWARD_STAGE_TRANSITIONS: Record<BuyerJourneyStageValue, readonly BuyerJourneyStageValue[]> = {
   EXPLORING: ['OFFER_CONTRACT', 'DUE_DILIGENCE'],
   OFFER_CONTRACT: ['EXPLORING', 'DUE_DILIGENCE'],

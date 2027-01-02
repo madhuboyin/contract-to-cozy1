@@ -48,7 +48,7 @@ test('cancel atomically stops active work while retaining completed evidence and
 test('close and cancel use mutually exclusive conditional lifecycle claims', () => {
   assert.match(service, /BUYER_CLOSE_TRANSITION_UNAVAILABLE/);
   assert.match(service, /BUYER_CANCEL_TRANSITION_CONFLICT/);
-  assert.match(service, /stage: 'CLOSING_PREP'/);
+  assert.match(service, /stage: \{ in: \[\.\.\.BUYER_STAGES_BEFORE_CLOSE\] \}/);
   assert.match(service, /cancelledAt: null/);
 });
 

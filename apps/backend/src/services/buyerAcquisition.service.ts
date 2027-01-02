@@ -14,6 +14,7 @@ import { resolvePropertyAccess, ROLE_RANK } from './propertyAccess.service';
 import { HomeBuyerTaskService } from './HomeBuyerTask.service';
 import { guidanceJourneyService } from './guidanceEngine/guidanceJourney.service';
 import {
+  BUYER_STAGES_BEFORE_CLOSE,
   assertBuyerJourneyStageTransition,
   assertBuyerJourneyStatusTransition,
 } from '../productFramework/buyerJourneyLifecycle.contract';
@@ -145,7 +146,8 @@ export class BuyerAcquisitionService {
       where: {
         id: checklistId,
         status: 'ACTIVE',
-        stage: 'CLOSING_PREP',
+        // Nothing else moves a purchase through its stages, so a completed closing is taken from any stage before it (FRD 1.705).
+        stage: { in: [...BUYER_STAGES_BEFORE_CLOSE] },
         cancelledAt: null,
         ownershipStartedAt: null,
       },

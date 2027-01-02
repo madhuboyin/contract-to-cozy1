@@ -15,6 +15,9 @@ import { BuyerPurchaseLoanEstimateService } from '../../buyerPurchaseLoanEstimat
 import { buyerFileField, buyerFileOptions, buyerFileTitle, type BuyerFileOptions } from '../support/buyerFiles';
 import { BuyerClosingDayService } from '../../buyerClosingDay.service';
 import { BuyerTitleEscrowService } from '../../buyerTitleEscrow.service';
+import { radarZonedWallClockToUtc } from './homeEventRadar.handler';
+import { getAskPropertyTimezone } from '../askExecutionContext';
+import { APPOINTMENT_FORMATS, CLOSING_CHECKS, CLOSING_ITEMS, CLOSING_ITEM_LABELS, closingChange, isClosingCheckKind, type ClosingChecklist, type ClosingCheckKind } from '../support/buyerClosingDayForms';
 import {
   CONTACT_ROLE_LABELS, PATH_LABELS, SETUP_CAPTURE_KEYS, SETUP_MESSAGES, SPECIALIST_SCOPE_VALUES, parseSetupAnswer, scopeLabel, setupKindFromMessage, type SetupKind,
 } from '../support/buyerPlanSetupCommand';
@@ -27,6 +30,9 @@ const BACK: Record<SetupKind, { label: string; message: string; operationId: 'BU
   TITLE_CONTACT: { label: 'Back to my title and escrow readiness', message: 'What is still open with title or escrow?', operationId: 'BUYER_TITLE_ESCROW_READINESS' },
   TITLE_FILES: { label: 'Back to my title and escrow readiness', message: 'What is still open with title or escrow?', operationId: 'BUYER_TITLE_ESCROW_READINESS' },
   SIGNED_PAPERS: { label: 'Back to closing-day readiness', message: 'Show my closing day readiness', operationId: 'BUYER_CLOSING_DAY_READINESS' },
+  CLOSING_BEFORE: { label: 'Back to closing-day readiness', message: 'Show my closing day readiness', operationId: 'BUYER_CLOSING_DAY_READINESS' },
+  CLOSING_AT: { label: 'Back to closing-day readiness', message: 'Show my closing day readiness', operationId: 'BUYER_CLOSING_DAY_READINESS' },
+  CLOSING_APPOINTMENT: { label: 'Back to closing-day readiness', message: 'Show my closing day readiness', operationId: 'BUYER_CLOSING_DAY_READINESS' },
 };
 const back = (kind: SetupKind) => ({ id: 'buyer-setup-back', interactionType: 'START_WORKFLOW' as const, style: 'SECONDARY' as const, ...BACK[kind] });
 const unavailable = (kind: SetupKind, reasonCode: string, title: string, body: string): AskOperationResult => ({
@@ -48,7 +54,11 @@ const TITLE_FILES = [
 type Snapshot = { kind: 'PATH_SET'; purchasePath: string; selection: string | null }
   | { kind: 'INSPECTION_PLAN'; plan: InspectionPlan | null }
   | { kind: 'TITLE_CONTACT'; contact: TitleContact | null }
-  | { kind: 'TITLE_FILES' | 'SIGNED_PAPERS'; attached: Record<string, { id: string; name: string } | null> };
+  | { kind: 'TITLE_FILES' | 'SIGNED_PAPERS'; attached: Record<string, { id: string; name: string } | null> }
+  | { kind: ClosingCheckKind; closed: boolean; owner: boolean; checklist: ClosingChecklist | null; signed: { id: string; name: string } | null }
+  | { kind: 'CLOSING_APPOINTMENT'; closed: boolean; at: string | null; format: string | null; location: string | null };
+/** The closing-day answer's own read, as its forms use it. */
+interface ClosingDay { canEditPrivateFields?: boolean; workspace?: ClosingChecklist | null; signedDocument: { id: string; name: string } | null; appointment?: { scheduledAt: string | null; format: string | null; location: string | null } | null }
 async function load(kind: SetupKind, userId: string, propertyId: string): Promise<Snapshot> {
   if (kind === 'PATH_SET') {
     const data = await BuyerPurchaseLoanEstimateService.list(userId, propertyId) as unknown as { purchasePath: string; selection: { revisionId: string } | null };
@@ -65,6 +75,12 @@ async function load(kind: SetupKind, userId: string, propertyId: string): Promis
       reinspectionRequired: Boolean(p.reinspectionRequired), reinspectionScheduledAt: iso(p.reinspectionScheduledAt), reinspectionCompletedAt: iso(p.reinspectionCompletedAt),
     } : null };
   }
+  if (isClosingCheckKind(kind) || kind === 'CLOSING_APPOINTMENT') {
+    const data = await BuyerClosingDayService.get(userId, propertyId) as unknown as ClosingDay;
+    const closed = Boolean(data.workspace?.professionalClosingConfirmedAt);
+    if (kind === 'CLOSING_APPOINTMENT') return { kind, closed, at: data.appointment?.scheduledAt ?? null, format: data.appointment?.format ?? null, location: data.appointment?.location ?? null };
+    return { kind, closed, owner: Boolean(data.canEditPrivateFields), checklist: data.workspace ?? null, signed: data.signedDocument ? { id: data.signedDocument.id, name: data.signedDocument.name } : null };
+  }
   if (kind === 'SIGNED_PAPERS') {
     const { signedDocument } = await BuyerClosingDayService.get(userId, propertyId) as unknown as { signedDocument: { id: string; name: string } | null };
     return { kind, attached: { file: signedDocument ? { id: signedDocument.id, name: signedDocument.name } : null } };
@@ -79,6 +95,22 @@ async function load(kind: SetupKind, userId: string, propertyId: string): Promis
   return { kind, contact: data.contact };
 }
 const version = (s: Snapshot) => sha(`buyer-setup:${JSON.stringify(s)}`);
+
+/** A moment as the day and time at the home, the way the form asks for it. */
+function atHome(value: string | null) {
+  if (!value) return {};
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: getAskPropertyTimezone(), hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(value));
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
+  return { day: { precision: 'EXACT_DATE', value: `${part('year')}-${part('month')}-${part('day')}` }, time: `${part('hour')}:${part('minute')}` };
+}
+function appointmentPatch(snap: Extract<Snapshot, { kind: 'CLOSING_APPOINTMENT' }>, d: Record<string, unknown>) {
+  const at = radarZonedWallClockToUtc(String(d.day), String(d.time), getAskPropertyTimezone()).toISOString();
+  return {
+    ...(snap.at && Date.parse(snap.at) === Date.parse(at) ? {} : { closingAppointmentAt: at }),
+    ...(d.format === snap.format ? {} : { closingAppointmentFormat: String(d.format) }),
+    ...(d.location && d.location !== snap.location ? { closingLocation: String(d.location) } : {}),
+  };
+}
 
 function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOptions, entered?: Record<string, unknown>): AskCaptureRequest {
   const day = (key: string, label: string) => ({ key, label: label + ' (local date and time)', required: false, inputSchema: { type: 'SHORT_TEXT' as const, maxLength: 35 } });
@@ -102,6 +134,34 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
   } : snap.kind === 'SIGNED_PAPERS' ? {
     title: 'Attach your signed closing papers', question: 'Add the signed papers you were given at closing.', seed: {},
     fields: [{ ...buyerFileField('SIGNED_PAPERS', 'Signed closing papers', files, snap.attached.file?.name), required: true }],
+  } : snap.kind === 'CLOSING_BEFORE' ? {
+    title: 'Before closing', question: 'Tick what is ready. Blank boxes below stay as they are.',
+    seed: { ready: CLOSING_CHECKS.CLOSING_BEFORE.flatMap(([key]) => (snap.checklist?.[key] ? [key] : [])), ...(snap.owner ? { requiredDocuments: (snap.checklist?.requiredDocuments ?? []).join('\n'), preparationNotes: snap.checklist?.preparationNotes ?? '' } : {}) },
+    fields: [
+      { key: 'ready', label: 'What is ready', required: false, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 5, options: CLOSING_CHECKS.CLOSING_BEFORE.map(([value, label]) => ({ label, value })) } },
+      textField('newQuestion', 'Add a question for my professionals', false, false, 500),
+      ...(snap.owner ? [
+        { ...textField('requiredDocuments', 'Documents to bring', false, true, 6000), helpText: 'One per line. Only the owner sees these.' },
+        { ...textField('preparationNotes', 'Preparation notes', false, true, 4000), helpText: 'Only the owner sees these. Never enter account or routing numbers.' },
+      ] : []),
+    ],
+  } : snap.kind === 'CLOSING_AT' ? {
+    title: 'At closing', question: 'Tick what is done and say what you received.',
+    seed: { done: CLOSING_CHECKS.CLOSING_AT.flatMap(([key]) => (snap.checklist?.[key] ? [key] : [])), ...Object.fromEntries(CLOSING_ITEMS.map(([key]) => [key, String(snap.checklist?.[key] ?? 'UNKNOWN')])) },
+    fields: [
+      { key: 'done', label: 'What is done', required: false, inputSchema: { type: 'MULTI_SELECT' as const, maxItems: 3, options: CLOSING_CHECKS.CLOSING_AT.map(([value, label]) => ({ label, value })) } },
+      ...CLOSING_ITEMS.map(([key, label]) => ({ key, label, required: false, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(CLOSING_ITEM_LABELS).map(([value, name]) => ({ label: name, value })) } })),
+      buyerFileField('SIGNED_PAPERS', 'Signed closing papers', files, snap.signed?.name),
+    ],
+  } : snap.kind === 'CLOSING_APPOINTMENT' ? {
+    title: 'Your closing appointment', question: 'When and how do you close? Use the time where the home is.',
+    seed: { ...atHome(snap.at), ...(snap.format && snap.format in APPOINTMENT_FORMATS ? { format: snap.format } : {}), location: snap.location ?? '' },
+    fields: [
+      { key: 'day', label: 'Day', required: true, inputSchema: { type: 'APPROXIMATE_DATE' as const, allowedPrecisions: ['EXACT_DATE'], allowFuture: true } },
+      { key: 'time', label: 'Time', required: true, inputSchema: { type: 'TIME' as const } },
+      { key: 'format', label: 'How', required: true, inputSchema: { type: 'SINGLE_SELECT' as const, options: Object.entries(APPOINTMENT_FORMATS).map(([value, label]) => ({ label, value })) } },
+      textField('location', 'Where', false, false, 500),
+    ],
   } : {
     title: 'Update your title or escrow contact', question: 'This is shared with everyone in your household. Never enter account or routing numbers. Blank fields stay as they are.',
     seed: snap.kind === 'TITLE_CONTACT' && snap.contact ? { role: snap.contact.role, name: snap.contact.name, company: snap.contact.company ?? '', email: snap.contact.email ?? '', phone: snap.contact.phone ?? '', notes: snap.contact.notes ?? '' } : {},
@@ -119,6 +179,8 @@ function formCapture(snap: Snapshot, contextVersion: string, files: BuyerFileOpt
       { id: 'reinspection', title: 'Reinspection', fieldKeys: ['reinspectionRequired', 'reinspectionScheduledDate', 'reinspectionCompletedDate'] },
     ] } : {}) } as unknown as AskCaptureRequest['inputSchema'], currentAnswer: entered ?? spec.seed, allowNotSure: false, sensitivity: 'STANDARD',
     destinationLabel: 'Used to prepare this change; nothing is saved until you confirm', confirmationText: null, expectedContextVersion: contextVersion,
+    // A checklist is read as a whole, not one question at a time.
+    ...(snap.kind === 'CLOSING_BEFORE' || snap.kind === 'CLOSING_AT' || snap.kind === 'CLOSING_APPOINTMENT' ? { presentation: 'FORM' as const } : {}),
   };
 }
 
@@ -147,6 +209,8 @@ function inspectionPatch(plan: InspectionPlan | null, d: Record<string, unknown>
   };
 }
 
+const INPUT_TITLES: Partial<Record<SetupKind, string>> = { CLOSING_BEFORE: 'Before closing', CLOSING_AT: 'At closing', CLOSING_APPOINTMENT: 'Your closing appointment' };
+
 export async function setupCommandResult(
   userId: string, propertyId: string, launch: { kind: SetupKind; sourceExecutionId: string | null }, supplied?: Record<string, unknown>,
 ): Promise<AskOperationResult> {
@@ -157,12 +221,13 @@ export async function setupCommandResult(
   const kind = launch.kind;
   const snap = await load(kind, userId, propertyId);
   const contextVersion = version(snap);
-  const files = kind === 'TITLE_FILES' || kind === 'SIGNED_PAPERS' ? await buyerFileOptions(propertyId) : [];
+  if ('closed' in snap && snap.closed) return unavailable(kind, 'BUYER_SETUP_CLOSED', 'Your closing is already recorded', 'The closing-day checklist can’t be changed after that. Nothing has changed.');
+  const files = kind === 'TITLE_FILES' || kind === 'SIGNED_PAPERS' || kind === 'CLOSING_AT' ? await buyerFileOptions(propertyId) : [];
   if (!supplied) {
     return {
       status: 'NEEDS_CONTEXT', reasonCode: `BUYER_SETUP_${kind}_INPUT_REQUIRED`, contextVersion,
       parameters: { setupLaunch: { kind, sourceExecutionId: launch.sourceExecutionId } },
-      blocks: [{ type: 'SUMMARY', id: 'buyer-setup-input', title: kind === 'PATH_SET' ? 'How you are paying' : kind === 'INSPECTION_PLAN' ? 'Your inspection plan' : kind === 'TITLE_FILES' ? 'Your title records' : kind === 'SIGNED_PAPERS' ? 'Your signed closing papers' : 'Your title or escrow contact', body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
+      blocks: [{ type: 'SUMMARY', id: 'buyer-setup-input', title: INPUT_TITLES[kind] ?? (kind === 'PATH_SET' ? 'How you are paying' : kind === 'INSPECTION_PLAN' ? 'Your inspection plan' : kind === 'TITLE_FILES' ? 'Your title records' : kind === 'SIGNED_PAPERS' ? 'Your signed closing papers' : 'Your title or escrow contact'), body: 'Nothing has been saved yet; you will review the change first.', tone: 'DEFAULT', actions: [] }],
       captureRequests: [formCapture(snap, contextVersion, files)], suggestions: [],
     };
   }
@@ -203,7 +268,27 @@ export async function setupCommandResult(
       ...(patch.reinspectionScheduledAt ? [{ label: 'Reinspection date', value: `${dayText(p?.reinspectionScheduledAt)} → ${dayText(String(patch.reinspectionScheduledAt))}` }] : []),
       ...(patch.reinspectionCompletedAt ? [{ label: 'Reinspection completed on', value: `${dayText(p?.reinspectionCompletedAt)} → ${dayText(String(patch.reinspectionCompletedAt))}` }] : []),
     ];
-  } else if (snap.kind !== 'TITLE_CONTACT') {
+  } else if ('checklist' in snap) {
+    if (!snap.owner && (d.requiredDocuments || d.preparationNotes)) return unavailable(kind, 'BUYER_SETUP_OWNER_ONLY', 'Only the owner can change these', 'The documents to bring and the notes are the owner’s. Nothing has changed.');
+    const change = closingChange(snap.kind, snap.checklist, d, snap.signed?.id ?? null);
+    if (change.problem) return unavailable(kind, 'BUYER_SETUP_TOO_MANY', 'Your question list is full', `${change.problem} Nothing has changed.`);
+    if (!Object.keys(change.patch).length) return unavailable(kind, 'BUYER_SETUP_UNCHANGED', 'That is already recorded', 'Nothing has changed.');
+    title = 'Save your closing-day checklist?';
+    description = 'This records what you report. Ask does not check it, read your papers or decide whether you should close. Recording that the closing is complete is a separate step.';
+    confirmLabel = 'Save';
+    fields = [...change.fields, ...(change.patch.signedClosingDocumentId ? [{ label: 'Signed closing papers', value: `${snap.signed ? `${snap.signed.name} → ` : ''}${await buyerFileTitle(propertyId, d.file)}` }] : [])];
+  } else if (snap.kind === 'CLOSING_APPOINTMENT') {
+    const patch = appointmentPatch(snap, d);
+    if (!Object.keys(patch).length) return unavailable(kind, 'BUYER_SETUP_UNCHANGED', 'That is already recorded', 'Nothing has changed.');
+    title = 'Save your closing appointment?';
+    description = 'This records the appointment you were given. It books nothing and contacts nobody, and it does not mean the closing took place.';
+    confirmLabel = 'Save the appointment';
+    fields = [
+      ...(patch.closingAppointmentAt ? [{ label: 'When', value: `${snap.at ? `${dayText(snap.at)} → ` : ''}${dayText(patch.closingAppointmentAt)}` }] : []),
+      ...(patch.closingAppointmentFormat ? [{ label: 'How', value: APPOINTMENT_FORMATS[patch.closingAppointmentFormat] }] : []),
+      ...(patch.closingLocation ? [{ label: 'Where', value: patch.closingLocation }] : []),
+    ];
+  } else if ('attached' in snap) {
     const slots = snap.kind === 'TITLE_FILES' ? TITLE_FILES.map(({ key, label }) => ({ key, label })) : [{ key: 'file', label: 'Signed closing papers' }];
     const picked = slots.filter(({ key }) => d[key] && d[key] !== snap.attached[key]?.id);
     if (!picked.length) return unavailable(kind, 'BUYER_SETUP_UNCHANGED', 'That is already attached', 'Nothing has changed.');
@@ -270,6 +355,16 @@ async function confirmSetup(ctx: ConfirmCapabilityContext): Promise<ConfirmCapab
     } else if (snap.kind === 'TITLE_FILES') {
       await BuyerTitleEscrowService.update(userId, propertyId, Object.fromEntries(TITLE_FILES.flatMap(({ key, slot }) => (d[key] ? [[slot, d[key]]] : []))) as never);
       title = 'Title records attached';
+    } else if ('checklist' in snap) {
+      if (snap.closed) throw stale('The closing is already recorded.');
+      const { patch } = closingChange(snap.kind, snap.checklist, d, snap.signed?.id ?? null);
+      if (!Object.keys(patch).length) throw stale('Nothing is left to change.');
+      await BuyerClosingDayService.update(userId, propertyId, patch as never);
+      title = 'Closing-day checklist saved';
+    } else if (snap.kind === 'CLOSING_APPOINTMENT') {
+      if (snap.closed) throw stale('The closing is already recorded.');
+      await BuyerTitleEscrowService.update(userId, propertyId, appointmentPatch(snap, d) as never);
+      title = 'Closing appointment saved';
     } else if (snap.kind === 'SIGNED_PAPERS') {
       await BuyerClosingDayService.update(userId, propertyId, { signedClosingDocumentId: String(d.file) } as never);
       title = 'Signed papers attached';
@@ -296,6 +391,6 @@ async function confirmSetup(ctx: ConfirmCapabilityContext): Promise<ConfirmCapab
     result.blocks.push({ type: 'LIMITATION', id: 'buyer-setup-refresh-failed', severity: 'CAUTION', title: 'Saved; view could not refresh',
       body: 'The change was saved. The answer you were viewing could not refresh automatically, so ask for it again to see it.' });
   }
-  return { result, artifactType: kind === 'PATH_SET' ? 'BUYER_PURCHASE_FINANCING_PLAN' : kind === 'INSPECTION_PLAN' ? 'BUYER_INSPECTION_PLAN' : kind === 'TITLE_FILES' ? 'BUYER_TITLE_ESCROW' : kind === 'SIGNED_PAPERS' ? 'BUYER_CLOSING_DAY_WORKSPACE' : 'BUYER_TITLE_ESCROW_CONTACT', artifactId: propertyId, refreshedExecutions: refresh.refreshedExecutions };
+  return { result, artifactType: kind === 'PATH_SET' ? 'BUYER_PURCHASE_FINANCING_PLAN' : kind === 'INSPECTION_PLAN' ? 'BUYER_INSPECTION_PLAN' : kind === 'TITLE_FILES' ? 'BUYER_TITLE_ESCROW' : kind === 'CLOSING_APPOINTMENT' ? 'BUYER_TITLE_ESCROW' : kind === 'SIGNED_PAPERS' || isClosingCheckKind(kind) ? 'BUYER_CLOSING_DAY_WORKSPACE' : 'BUYER_TITLE_ESCROW_CONTACT', artifactId: propertyId, refreshedExecutions: refresh.refreshedExecutions };
 }
 registerConfirmCapabilityHandler('buyer-plan-setup.command', confirmSetup);

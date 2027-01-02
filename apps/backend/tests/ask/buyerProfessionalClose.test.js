@@ -20,6 +20,7 @@ const { impactedReadOperationIds } = require('../../src/services/ask/governance/
 const executeOperation = require('../../src/services/ask/execution/executeOperation.ts');
 require('../../src/services/ask/askOrchestrator.service.ts');
 const { BuyerClosingDayService: Closing } = require('../../src/services/buyerClosingDay.service.ts');
+const { AskPresentationBlockSchema } = require('../../src/productFramework/ask/ask.contract.ts');
 const { APIError } = require('../../src/middleware/error.middleware.ts');
 const { analyticsEmitter } = require('../../src/services/analytics');
 const { HomeBuyerTaskService } = require('../../src/services/HomeBuyerTask.service.ts');
@@ -65,7 +66,7 @@ test('the form refuses a bad or future date, and the timestamp is midday UTC but
 
 test('the readiness check lists exactly what Desktop requires and is empty only when everything is in place', () => {
   assert.deepEqual(command.professionalCloseGaps(READY), []);
-  assert.deepEqual(command.professionalCloseGaps({ ...READY, workspace: null }), ['The Closing Day checklist has not been started.']);
+  assert.equal(command.professionalCloseGaps({ ...READY, workspace: null }).length, 13, 'a checklist not started lists everything it holds');
   assert.deepEqual(command.professionalCloseGaps(view({ workspace: { signingCompleted: false, keysStatus: 'UNKNOWN' } })), ['Signing completed', 'Keys status']);
   assert.deepEqual(command.professionalCloseGaps({ ...READY, signedDocument: null, appointment: { scheduledAt: null, format: 'UNKNOWN', trustedContact: null } }),
     ['A current signed closing record', 'The closing appointment time', 'The closing appointment method', 'A trusted title or escrow contact']);
@@ -107,7 +108,9 @@ test('with a prerequisite missing, Ask lists what is missing and offers neither 
   try {
     const result = await invoke(launch());
     assert.equal(result.reasonCode, 'BUYER_PROFESSIONAL_CLOSE_NOT_READY');
-    assert.deepEqual(result.blocks[0].sections[0].items.map((i) => i.title), ['Signing completed', 'A current signed closing record']);
+    assert.deepEqual(result.blocks[0].sections.map((x) => [x.title, x.items.map((i) => i.title)]), [['At closing', ['Signing completed', 'A current signed closing record']]]);
+    assert.deepEqual(result.blocks[0].actions.map((a) => a.id), ['buyer-setup-closing-at', 'buyer-closing-item-back'], 'only the form that holds what is missing');
+    assert.doesNotMatch(JSON.stringify(result), /Purchase tools/);
     assert.equal(result.confirmation, undefined);
     assert.equal(result.captureRequests, undefined);
     assert.ok(result.blocks[0].sections[0].items.every((i) => i.href === null), 'no link anywhere');
@@ -151,6 +154,7 @@ test('confirming calls the canonical close with the reported day and notes, and 
     assert.equal(out.result.blocks[0].title, 'Professional close recorded');
     assert.match(out.result.blocks[0].description, /did not verify the closing/);
     assert.equal(out.artifactType, 'BUYER_CLOSING_DAY_WORKSPACE');
+    assert.equal(out.result.blocks[0].actions[0].operationId, 'BUYER_PLAN_STATUS', 'closing day is not answered once the home is owned');
     assert.deepEqual(s.events.map((e) => [e.metadataJson.actionType, e.metadataJson.surface]), [['buyer_professional_close_confirmed', 'ask']]);
   } finally { s.restore(); }
 });
@@ -184,10 +188,20 @@ test('the closing-day readiness answer offers the action to a contributor until 
     const summary = (result) => result.blocks.find((b) => b.id === 'buyer-closing-day-summary');
     // Signed papers can be attached before or after the close is recorded (FRD 1.704).
     const FILES = ['buyer-setup-signed-papers', 'Attach my signed closing papers.', 'BUYER_PLAN_SETUP_COMMAND', undefined, undefined];
-    assert.deepEqual(summary(await readiness('CONTRIBUTOR', READY)).actions.map((a) => [a.id, a.message, a.operationId, a.entityType, a.entityId]),
-      [[command.PROFESSIONAL_CLOSE_ACTION_ID, MESSAGE, OP, command.PROFESSIONAL_CLOSE_ENTITY_TYPE, 'prop-1'], FILES]);
+    assert.deepEqual(summary(await readiness('CONTRIBUTOR', READY)).actions.map((a) => [a.id, a.message, a.operationId]), [
+      [command.PROFESSIONAL_CLOSE_ACTION_ID, MESSAGE, OP], ['buyer-setup-closing-before', 'Update what is ready before closing.', 'BUYER_PLAN_SETUP_COMMAND'], ['buyer-setup-closing-at', 'Update what was done at closing.', 'BUYER_PLAN_SETUP_COMMAND'],
+    ]);
     assert.deepEqual(summary(await readiness('VIEWER', READY)).actions, []);
     assert.deepEqual(summary(await readiness('CONTRIBUTOR', view({ workspace: { professionalClosingConfirmedAt: '2026-10-21T00:00:00.000Z' } }))).actions.map((a) => a.id), [FILES[0]]);
-    assert.deepEqual(summary(await readiness('CONTRIBUTOR', view({ workspace: null }))).actions.map((a) => a.id), [FILES[0]]);
+    // Nothing recorded yet: everything needed is listed with the forms that hold it, and recording the close waits.
+    const fresh = await readiness('CONTRIBUTOR', { ...READY, workspace: null, signedDocument: null, appointment: null });
+    const left = (result) => result.blocks.find((b) => b.id === 'buyer-closing-day-remaining');
+    assert.deepEqual(summary(fresh).actions, []);
+    assert.doesNotMatch(summary(fresh).body, /Purchase tools/);
+    assert.deepEqual(left(fresh).sections.map((x) => x.title), ['Before closing', 'At closing', 'Your appointment', 'Title or escrow']);
+    assert.deepEqual(left(fresh).actions.map((a) => a.id), ['buyer-setup-closing-before', 'buyer-setup-closing-at', 'buyer-setup-closing-appointment', 'buyer-setup-title-contact']);
+    for (const action of left(fresh).actions) assert.equal(isAskActionApplicable({ action, operationId: 'BUYER_CLOSING_DAY_READINESS', propertyId: 'prop-1', householdRole: 'CONTRIBUTOR', authoritativeSourceAvailable: true }), true, action.id);
+    AskPresentationBlockSchema.parse(left(fresh));
+    assert.deepEqual(left(await readiness('VIEWER', { ...READY, workspace: null })).actions, []);
   } finally { HomeBuyerTaskService.getClosingHomePresentation = savedPresentation; }
 });

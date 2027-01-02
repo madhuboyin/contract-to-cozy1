@@ -9,7 +9,7 @@ import {
   type BuyerClosingDayConfirmInput,
   type BuyerClosingDayUpdateInput,
 } from '../productFramework/buyerAcquisition.contract';
-import { assertBuyerJourneyStageTransition } from '../productFramework/buyerJourneyLifecycle.contract';
+import { BUYER_STAGES_BEFORE_CLOSE } from '../productFramework/buyerJourneyLifecycle.contract';
 import { HomeBuyerTaskService } from './HomeBuyerTask.service';
 import { BuyerAcquisitionService } from './buyerAcquisition.service';
 import { resolvePropertyAccess, ROLE_RANK } from './propertyAccess.service';
@@ -159,7 +159,9 @@ export class BuyerClosingDayService {
     if (!title?.closingAppointmentAt || title.closingAppointmentFormat === 'UNKNOWN' || !trustedContact) {
       throw new APIError('Confirm the appointment time, method, and trusted title/escrow contact before recording close.', 409, 'CLOSING_DAY_APPOINTMENT_INCOMPLETE');
     }
-    assertBuyerJourneyStageTransition(checklist.stage, 'CLOSED');
+    if (!(BUYER_STAGES_BEFORE_CLOSE as readonly string[]).includes(checklist.stage)) {
+      throw new APIError('This purchase can no longer be recorded as closed.', 409, 'BUYER_CLOSE_TRANSITION_UNAVAILABLE');
+    }
     const closedAt = new Date(input.closedAt);
     const now = new Date();
     await prisma.$transaction(async (tx) => {

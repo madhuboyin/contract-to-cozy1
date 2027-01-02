@@ -29,7 +29,7 @@ const closingItemRowAction = (kind: ClosingItemKind, labelText: string) => ({
 });
 import { BuyerClosingDisclosureService } from '../../buyerClosingDisclosure.service';
 import { BuyerClosingDayService } from '../../buyerClosingDay.service';
-import { PROFESSIONAL_CLOSE_ACTION_ID, PROFESSIONAL_CLOSE_ENTITY_TYPE, PROFESSIONAL_CLOSE_MESSAGE } from '../support/buyerProfessionalCloseCommand';
+import { closingFormAction, closingGapList, professionalCloseGaps, type ClosingDayView, PROFESSIONAL_CLOSE_ACTION_ID, PROFESSIONAL_CLOSE_ENTITY_TYPE, PROFESSIONAL_CLOSE_MESSAGE } from '../support/buyerProfessionalCloseCommand';
 import { BuyerContractService } from '../../buyerContract.service';
 import { buyerTaskSubjectFromMessage, buyerTaskTitleFromMessage, buyerTaskUpdateActionFromMessage, matchBuyerTask } from '../support/buyerTaskSeed';
 import { buyerPlanContextProvider } from '../../skills/context/buyerPlanContext.provider';
@@ -1273,6 +1273,8 @@ async function buyerClosingDayReadinessResult(userId: string, propertyId: string
   }
   const canRecordClose = data.overview.journey?.status !== 'PAUSED' && (await ensurePropertyAccess(userId, propertyId)).role !== HouseholdRole.VIEWER;
   const closingDayData = await BuyerClosingDayService.get(userId, propertyId);
+  const view = closingDayData as unknown as ClosingDayView;
+  const missing = professionalCloseGaps(view);
   const workspace = closingDayData.workspace as unknown as { identificationReady: boolean; requiredDocumentsReady: boolean; fundsReadinessReviewed: boolean; blockersReviewed: boolean; questionsResolved: boolean; professionalClosingConfirmedAt: string | null } | null;
   const blockers = (closingDayData as { blockers?: Array<{ id: string; title: string; status: string }> }).blockers ?? [];
   const checklist: Array<boolean> = workspace ? [workspace.identificationReady, workspace.requiredDocumentsReady, workspace.fundsReadinessReviewed, workspace.blockersReviewed, workspace.questionsResolved] : [];
@@ -1281,13 +1283,13 @@ async function buyerClosingDayReadinessResult(userId: string, propertyId: string
   const blocks: AskOperationResult['blocks'] = [{
     type: 'SUMMARY', id: 'buyer-closing-day-summary',
     title: professionalConfirmed ? 'The professional close is confirmed complete' : blockers.length ? `${blockers.length} blocker${blockers.length === 1 ? '' : 's'} remain before closing day` : `${readyCount} of ${checklist.length || 5} closing-day items ready`,
-    body: professionalConfirmed ? 'This purchase has moved to the first-90-day homeowner experience.' : 'Use Purchase tools → Closing checklist, moving and handoff to review identification, documents, funds, blockers and outstanding questions.',
+    body: professionalConfirmed ? 'This purchase has moved to the first-90-day homeowner experience.' : missing.length ? `${missing.length} ${missing.length === 1 ? 'thing is' : 'things are'} still needed before the closing can be recorded. They’re listed below.` : 'Everything needed is in place. Record the closing once it has actually finished.',
     tone: blockers.length ? 'CAUTION' : 'DEFAULT',
-    // Recording the professional close (FRD v1.461): a contributor or owner, once, and only until it is recorded. The command checks every prerequisite.
-    actions: [...(!professionalConfirmed && workspace && canRecordClose ? [{
+    // Recording the professional close (FRD v1.461): a contributor or owner, once, and offered only when nothing is missing (1.705). The command checks it all again.
+    actions: [...(!professionalConfirmed && !missing.length && canRecordClose ? [{
       id: PROFESSIONAL_CLOSE_ACTION_ID, label: 'Record that my closing is complete', interactionType: 'START_WORKFLOW' as const, message: PROFESSIONAL_CLOSE_MESSAGE,
-      operationId: 'BUYER_CLOSING_ITEM_COMMAND' as const, entityType: PROFESSIONAL_CLOSE_ENTITY_TYPE, entityId: propertyId, style: 'SECONDARY' as const,
-    }] : []), ...(canRecordClose ? [{
+      operationId: 'BUYER_CLOSING_ITEM_COMMAND' as const, entityType: PROFESSIONAL_CLOSE_ENTITY_TYPE, entityId: propertyId, style: 'PRIMARY' as const,
+    }, closingFormAction('CLOSING_BEFORE'), closingFormAction('CLOSING_AT')] : []), ...(professionalConfirmed && canRecordClose ? [{
       id: SETUP_ACTION_IDS.SIGNED_PAPERS, label: closingDayData.signedDocument ? 'Replace my signed papers' : 'Attach my signed papers', interactionType: 'START_WORKFLOW' as const, message: SETUP_MESSAGES.SIGNED_PAPERS,
       operationId: 'BUYER_PLAN_SETUP_COMMAND' as const, style: 'SECONDARY' as const,
     }] : [])],
@@ -1295,6 +1297,7 @@ async function buyerClosingDayReadinessResult(userId: string, propertyId: string
   // IW-PRES-020 (FRD v1.91): the workspace's five checks as a ring, ahead of the blockers list.
   const ring = buyerClosingDayProgress(workspace, blockers);
   if (ring) blocks.push(ring);
+  if (!professionalConfirmed && missing.length) blocks.push(closingGapList(view, 'buyer-closing-day-remaining', 'Still needed', 'Fill these in as they happen.', canRecordClose));
   if (blockers.length) {
     blocks.push({
       type: 'GROUPED_LIST', filters: [], id: 'buyer-closing-day-blockers', title: 'Blockers before closing day', description: 'Open or blocking tasks recorded on the Buyer Plan.',

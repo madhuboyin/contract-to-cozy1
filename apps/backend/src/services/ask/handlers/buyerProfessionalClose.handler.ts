@@ -10,10 +10,11 @@ import { type ConfirmCapabilityContext, type ConfirmCapabilityResult } from '../
 import { reconcileAskExecutionSideEffects } from '../execution/executeOperation';
 import { ensurePropertyAccess } from '../askHandlerSupport';
 import { humanDate } from '../askFormatting';
+import { receiptFollowUpAction } from '../support/receiptFollowUps';
 import { BuyerClosingDayService } from '../../buyerClosingDay.service';
 import { analyticsEmitter, AnalyticsEvent, AnalyticsModule, AnalyticsFeature } from '../../analytics';
 import {
-  PROFESSIONAL_CLOSE_CAPTURE_KEY, PROFESSIONAL_CLOSE_MESSAGE, parseProfessionalCloseAnswer, professionalCloseGaps, professionalCloseTimestamp,
+  PROFESSIONAL_CLOSE_CAPTURE_KEY, PROFESSIONAL_CLOSE_MESSAGE, parseProfessionalCloseAnswer, closingGapList, professionalCloseGaps, professionalCloseTimestamp,
   type ClosingDayView, type ProfessionalCloseForm,
 } from '../support/buyerProfessionalCloseCommand';
 
@@ -57,15 +58,12 @@ export async function professionalCloseResult(
   if (view.workspace?.professionalClosingConfirmedAt) {
     return unavailable('BUYER_PROFESSIONAL_CLOSE_ALREADY_RECORDED', 'The professional close is already recorded', 'A completed professional closing was recorded for this purchase earlier. Nothing has changed.');
   }
-  const gaps = professionalCloseGaps(view);
-  if (gaps.length) {
+  if (professionalCloseGaps(view).length) {
+    const list = closingGapList(view, 'buyer-professional-close-gaps', 'Not ready to record yet', 'The closing can be recorded once everything below is in place. Nothing has changed.', true);
+    list.actions = [...list.actions, back] as typeof list.actions;
     return {
       status: 'NOT_APPLICABLE', reasonCode: 'BUYER_PROFESSIONAL_CLOSE_NOT_READY',
-      blocks: [{
-        type: 'GROUPED_LIST', filters: [], id: 'buyer-professional-close-gaps', title: 'Not ready to record yet',
-        description: 'The closing can be recorded once everything below is in place on your closing-day checklist. Open Purchase tools → Closing checklist, moving and handoff to complete them. Nothing has changed.',
-        sections: [{ id: 'gaps', title: 'Still needed', count: gaps.length, items: gaps.map((gap, index) => ({ id: `gap-${index}`, title: gap, description: null, meta: [], status: null, href: null })) }], actions: [back],
-      }],
+      blocks: [list],
       suggestions: [],
     };
   }
@@ -128,7 +126,8 @@ export async function confirmProfessionalCloseCommand(ctx: ConfirmCapabilityCont
       type: 'WORKFLOW_PROGRESS', id: `buyer-professional-close-${propertyId}`, title: 'Professional close recorded', status: 'COMPLETED',
       description: 'You reported that your professional closing is complete, and this purchase moves to ownership. Ask did not verify the closing or interpret any document, and nobody was contacted.',
       details: [{ label: 'Closing completed', value: humanDate(new Date(`${form.closedDate}T12:00:00.000Z`)) ?? form.closedDate }],
-      actions: [back],
+      // Closing day is over once this is recorded; what is left is the plan for the first 90 days.
+      actions: [receiptFollowUpAction('BUYER_PLAN')],
     }],
     suggestions: [],
   };

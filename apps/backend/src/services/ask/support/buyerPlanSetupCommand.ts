@@ -3,6 +3,7 @@
 // it; it never schedules an inspector, contacts a title company or accepts bank details.
 import { z } from 'zod';
 import { buyerFile } from './buyerFiles';
+import { CLOSING_FORM_SCHEMAS } from './buyerClosingDayForms';
 
 export const SETUP_MESSAGES = {
   PATH_SET: 'Set how I am paying for this purchase.',
@@ -10,12 +11,17 @@ export const SETUP_MESSAGES = {
   TITLE_CONTACT: 'Update my title or escrow contact.',
   TITLE_FILES: 'Attach my title report, survey or HOA records.',
   SIGNED_PAPERS: 'Attach my signed closing papers.',
+  CLOSING_BEFORE: 'Update what is ready before closing.',
+  CLOSING_AT: 'Update what was done at closing.',
+  CLOSING_APPOINTMENT: 'Set my closing appointment.',
 } as const;
 export type SetupKind = keyof typeof SETUP_MESSAGES;
-export const SETUP_ACTION_IDS = { PATH_SET: 'buyer-setup-path', INSPECTION_PLAN: 'buyer-setup-inspection', TITLE_CONTACT: 'buyer-setup-title-contact', TITLE_FILES: 'buyer-setup-title-files', SIGNED_PAPERS: 'buyer-setup-signed-papers' } as const;
+export const SETUP_ACTION_IDS = { PATH_SET: 'buyer-setup-path', INSPECTION_PLAN: 'buyer-setup-inspection', TITLE_CONTACT: 'buyer-setup-title-contact', TITLE_FILES: 'buyer-setup-title-files', SIGNED_PAPERS: 'buyer-setup-signed-papers',
+  CLOSING_BEFORE: 'buyer-setup-closing-before', CLOSING_AT: 'buyer-setup-closing-at', CLOSING_APPOINTMENT: 'buyer-setup-closing-appointment' } as const;
 export const SETUP_CAPTURE_KEYS: Record<SetupKind, string> = {
   PATH_SET: 'BUYER_SETUP_PATH_SET', INSPECTION_PLAN: 'BUYER_SETUP_INSPECTION_PLAN', TITLE_CONTACT: 'BUYER_SETUP_TITLE_CONTACT',
   TITLE_FILES: 'BUYER_SETUP_TITLE_FILES', SIGNED_PAPERS: 'BUYER_SETUP_SIGNED_PAPERS',
+  CLOSING_BEFORE: 'BUYER_SETUP_CLOSING_BEFORE', CLOSING_AT: 'BUYER_SETUP_CLOSING_AT', CLOSING_APPOINTMENT: 'BUYER_SETUP_CLOSING_APPOINTMENT',
 };
 export const setupKindFromMessage = (message: string): SetupKind | null =>
   ((Object.entries(SETUP_MESSAGES) as Array<[SetupKind, string]>).find(([, value]) => value === message)?.[0]) ?? null;
@@ -49,6 +55,7 @@ export const SETUP_SCHEMAS = {
   }).strict().refine((v) => !v.notes || !looksLikeBankDetails(v.notes), { message: 'Do not enter account or routing numbers.' }),
   TITLE_FILES: z.object({ titleReport: buyerFile, survey: buyerFile, association: buyerFile }).strict().refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Choose at least one file.' }),
   SIGNED_PAPERS: z.object({ file: buyerFile }).strict().refine((v) => v.file !== undefined, { message: 'Choose the file.' }),
+  ...CLOSING_FORM_SCHEMAS,
 } as const;
 export const parseSetupAnswer = (kind: SetupKind, answer: unknown) =>
   (SETUP_SCHEMAS[kind] as z.ZodType<Record<string, unknown>>).safeParse(answer);

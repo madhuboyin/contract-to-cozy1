@@ -943,3 +943,9 @@ Not yet seen on a phone.
 - The app no longer checks the role before reading a finding: the server holds the inspector's text back and says so (`private`). The app shows the text only when `private` is `false`, so with an older server even the owner sees the summary only. Deploy the server first.
 - Costs are worked out on the phone while typing. Change `candidateComparison.ts` and `buyerHomes.ts` together; `homeCostCases.json` fails otherwise.
 - Files on the buyer's forms use the app's existing document field (`DOCUMENT_MULTI_SELECT`, upload to Home Records), so they needed no app change. They appear once the server is deployed.
+
+### Closing day (2027-01-01, FRD 1.705)
+
+- The three closing-day forms come from the server and need no new app screen. `clockTime` in `capture.ts` turns "2:30 PM" into the `14:30` the server takes; "2:30" alone is asked again, not guessed.
+- Deploy the server first. An older app works with the new forms, but its time field takes only 24-hour times.
+- Not checked on a phone.

@@ -255,7 +255,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   // Show the buyer's homeowners insurance for closing: requirements, quotes, the chosen quote, the bound policy and proof status (register P2 Buyer Closing). Read-only.
   BUYER_INSURANCE_READINESS: new Set(['buyer-insurance-back', 'buyer-insurance-requirement-add', 'buyer-insurance-requirement-update', 'buyer-insurance-quote-add', 'buyer-insurance-quote-select', 'buyer-insurance-bind', 'buyer-insurance-proof']),
   // Add and update lender conditions and title or escrow issues (register P2 Buyer Closing). Confirmation-gated, declared-action only.
-  BUYER_CLOSING_ITEM_COMMAND: new Set(['buyer-closing-item-back']),
+  BUYER_CLOSING_ITEM_COMMAND: new Set(['buyer-closing-item-back', 'buyer-setup-closing-before', 'buyer-setup-closing-at', 'buyer-setup-closing-appointment', 'buyer-setup-title-contact']),
   // Plan and record the buyer's final walkthrough: the plan, observations, issues and completion (register P2 Buyer Closing). Confirmation-gated, declared-action only.
   BUYER_WALKTHROUGH_COMMAND: new Set(['buyer-walkthrough-back']),
   // Lender-condition and title-issue controls on the financing and title readiness answers (FRD v1.346).
@@ -268,7 +268,7 @@ const OPERATION_ACTION_IDS: Readonly<Partial<Record<AskOperationId, ReadonlySet<
   BUYER_DISCLOSURE_FUNDS_READINESS: new Set(['buyer-cd-draft-start', 'buyer-cd-draft-edit', 'buyer-cd-confirm', 'buyer-cd-funds-update']),
   BUYER_CONTRACT_TIMELINE: new Set(['buyer-contract-draft-start', 'buyer-contract-draft-edit', 'buyer-contract-contingency-update', 'buyer-contract-contingency-add', 'buyer-contract-confirm']),
   // Recording the professional close, on the closing-day readiness answer (FRD v1.461).
-  BUYER_CLOSING_DAY_READINESS: new Set(['buyer-closing-day-professional-close', 'buyer-setup-signed-papers']),
+  BUYER_CLOSING_DAY_READINESS: new Set(['buyer-closing-day-professional-close', 'buyer-setup-signed-papers', 'buyer-setup-closing-before', 'buyer-setup-closing-at', 'buyer-setup-closing-appointment', 'buyer-setup-title-contact']),
   BUYER_FINANCING_READINESS: new Set(['closing-lender-condition-add', 'closing-lender-condition-update', 'closing-lender-appraisal', 'closing-lender-underwriting']),
   BUYER_TITLE_ESCROW_READINESS: new Set(['closing-title-issue-add', 'closing-title-issue-update', 'buyer-setup-title-contact', 'buyer-setup-title-files']),
   // Final-walkthrough readiness answer: the plan, observation and completion actions and the observation and issue row actions (FRD v1.345).

@@ -423,8 +423,8 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
         : field.key === 'billAmount' ? 'e.g. 6,500'
         : field.key === 'parcelId' ? 'e.g. 154-22-018' : null;
       return <TextRow {...shared} amount={dollars} name={<RowName theme={theme} label={label} required={field.required} />} short={label.length <= NAME_FITS} label={field.label} value={text} onChange={onChange} disabled={disabled}
-        multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 5 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
-        placeholder={s.type === 'TIME' ? 'HH:MM (24-hour)' : isYear ? 'e.g. 2008' : numericHint ?? (field.required ? 'Required' : 'Optional')}
+        multiline={s.type === 'LONG_TEXT' || sentence} grows maxLength={isYear ? 4 : number ? 16 : s.type === 'TIME' ? 9 : 'maxLength' in s ? s.maxLength : undefined} after={number && !dollars && 'unit' in s ? unitAfter(s.unit, field.label) : undefined}
+        placeholder={s.type === 'TIME' ? 'e.g. 2:30 PM' : isYear ? 'e.g. 2008' : numericHint ?? (field.required ? 'Required' : 'Optional')}
         keyboard={s.type === 'INTEGER' ? 'number-pad' : number ? 'decimal-pad' : s.type === 'TIME' ? 'numbers-and-punctuation' : 'default'} />;
     })();
     const usual = suggested(s, values);
@@ -517,7 +517,7 @@ function FieldControl({ field, value, onChange, allowNotSure, theme, disabled, p
       break;
     case 'TIME':
       control = <Input theme={theme} label={field.label} value={text} onChange={onChange} disabled={disabled}
-        keyboard="numbers-and-punctuation" placeholder="HH:MM (24-hour)" maxLength={5} />;
+        keyboard="numbers-and-punctuation" placeholder="e.g. 2:30 PM" maxLength={9} />;
       break;
     case 'APPROXIMATE_DATE': {
       const allowed = (s.allowedPrecisions ?? DATE_PRECISIONS.map(p => p.value)).filter(p => allowNotSure || p !== 'UNKNOWN');
